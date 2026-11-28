@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>quincy.lua</title>
+<style>
+  :root {
+    --accent: #7B2FBE;
+    --accent2: #9B4FD9;
+    --bg: #0D0D0D;
+    --panel: #141414;
+    --line: #2A2A2A;
+    --ok: #4CAF50;
+    --off: #E05252;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    background: var(--bg); color: #CCC;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    user-select: none;
+  }
+  aside, .big-btn, .amounts, .avatar, .balance, .hud-right, header, .dl-btn, .download-btn {
+    user-select: none; -webkit-user-select: none;
+  }
+
+  #snow { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+
+  header {
+    position: fixed; top: 0; left: 0; right: 0; height: 64px; z-index: 5;
+    background: linear-gradient(180deg, rgba(20,20,20,.98), rgba(13,13,13,.92));
+    border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; padding: 0 22px; gap: 18px;
+    backdrop-filter: blur(8px);
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand .mark {
+    width: 38px; height: 38px; border-radius: 10px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 18px; color: #fff;
+    box-shadow: 0 0 18px rgba(123,47,190,.5);
+  }
+  .brand .name { display: flex; flex-direction: column; }
+  .brand .name b { color: #fff; font-size: 15px; letter-spacing: .5px; }
+  .brand .name small { color: #777; font-size: 11px; }
+
+  .spacer { flex: 1; }
+
+  .hud-right { display: flex; align-items: center; gap: 14px; }
+  .balance {
+    display: flex; align-items: center; gap: 10px;
+    background: rgba(123,47,190,.12); border: 1px solid var(--accent);
+    border-radius: 12px; padding: 8px 16px;
+  }
+  .balance .lbl { font-size: 11px; color: #999; letter-spacing: 1px; }
+  .balance .val { color: #fff; font-size: 18px; font-weight: 700; }
+  .balance .val span { color: var(--accent2); font-size: 13px; margin-left: 2px; }
+
+  .status { display: flex; align-items: center; gap: 7px; font-size: 12px; color: #999; }
+  .dot {
+    width: 8px; height: 8px; border-radius: 50%; background: var(--off);
+    box-shadow: 0 0 10px var(--off); transition: .2s;
+  }
+  .dot.on { background: var(--ok); box-shadow: 0 0 10px var(--ok); animation: pulse 1.8s infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+
+  .avatar {
+    width: 38px; height: 38px; border-radius: 50%;
+    background: #1A1A1A; border: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; color: var(--accent2); font-weight: 700;
+    cursor: pointer; transition: .15s;
+  }
+  .avatar:hover { border-color: var(--accent); box-shadow: 0 0 14px rgba(123,47,190,.4); }
+
+  aside {
+    position: fixed; top: 64px; left: 0; bottom: 0; width: 210px; z-index: 4;
+    background: var(--panel); border-right: 1px solid var(--line);
+    padding: 14px 0; display: flex; flex-direction: column; gap: 4px;
+  }
+  aside .item {
+    margin: 0 10px; padding: 11px 14px; font-size: 13px; color: #888; cursor: pointer;
+    border-radius: 8px; display: flex; align-items: center; gap: 10px;
+    transition: .15s; border-left: 3px solid transparent;
+  }
+  aside .item:hover { color: #fff; background: rgba(123,47,190,.1); }
+  aside .item.active { color: #fff; background: rgba(123,47,190,.22); border-left-color: var(--accent); }
+  aside .item .ico { width: 16px; text-align: center; color: var(--accent2); }
+
+  main {
+    position: fixed; top: 64px; left: 210px; right: 0; bottom: 0; z-index: 2;
+    padding: 26px 30px; overflow: auto;
+  }
+  .pane { display: none; }
+  .pane.active { display: block; }
+  h1 { font-size: 22px; color: #fff; margin-bottom: 4px; }
+  .sub { font-size: 13px; color: #888; margin-bottom: 22px; }
+
+  .desc-box {
+    width: 100%; max-width: 660px;
+    background: var(--panel); border: 2px solid var(--accent); border-radius: 12px;
+    padding: 28px; line-height: 1.75;
+    box-shadow: 0 0 32px rgba(123,47,190,.22);
+  }
+  .desc-box p { font-size: 14px; color: #CCC; margin-bottom: 14px; }
+  .desc-box p:last-child { margin-bottom: 0; }
+  .desc-box .hl { color: var(--accent2); font-weight: 600; }
+
+  .sub-card {
+    max-width: 660px; margin-top: 18px;
+    background: var(--panel); border: 2px solid var(--line); border-radius: 12px;
+    padding: 22px 26px; display: flex; align-items: center; justify-content: space-between;
+    transition: .2s;
+  }
+  .sub-card.active { border-color: var(--ok); }
+  .sub-card .info .t { font-size: 11px; color: #888; letter-spacing: 1px; margin-bottom: 6px; }
+  .sub-card .info .v { font-size: 20px; font-weight: 700; color: var(--off); transition: .2s; }
+  .sub-card.active .info .v { color: var(--ok); }
+  .sub-card .pill {
+    padding: 8px 18px; border-radius: 20px; font-size: 12px; font-weight: 600;
+    background: rgba(224,82,82,.12); color: var(--off); border: 1px solid var(--off);
+    transition: .2s;
+  }
+  .sub-card.active .pill { background: rgba(76,175,80,.12); color: var(--ok); border-color: var(--ok); }
+
+  .news-card {
+    max-width: 660px; margin-top: 18px;
+    background: var(--panel); border: 2px solid var(--line); border-radius: 12px;
+    padding: 22px 26px;
+  }
+  .news-card .t { font-size: 11px; color: #888; letter-spacing: 1px; margin-bottom: 16px; }
+  .news-item { padding: 12px 0; border-bottom: 1px solid #1E1E1E; }
+  .news-item:last-child { border-bottom: none; }
+  .news-item .head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .news-item .ver {
+    font-size: 11px; font-weight: 700; color: var(--accent2);
+    background: rgba(123,47,190,.15); border: 1px solid var(--accent);
+    padding: 2px 8px; border-radius: 6px;
+  }
+  .news-item .date { font-size: 11px; color: #666; }
+  .news-item .badge {
+    font-size: 10px; font-weight: 700; color: var(--ok);
+    background: rgba(76,175,80,.12); border: 1px solid var(--ok);
+    padding: 2px 8px; border-radius: 6px; margin-left: auto;
+  }
+  .news-item .text { font-size: 13px; color: #BBB; line-height: 1.55; }
+
+  .info-card {
+    width: 100%; max-width: 660px;
+    background: var(--panel); border: 2px solid var(--accent); border-radius: 12px;
+    padding: 28px; box-shadow: 0 0 32px rgba(123,47,190,.22);
+  }
+  .info-card h2 { color: #fff; font-size: 16px; margin-bottom: 16px; }
+  .info-card p { font-size: 14px; color: #CCC; line-height: 1.75; margin-bottom: 14px; }
+  .info-card p:last-of-type { margin-bottom: 0; }
+  .info-card .hl { color: var(--accent2); font-weight: 600; }
+
+  .timer-box {
+    max-width: 660px; margin-top: 18px;
+    background: var(--panel); border: 2px solid var(--accent); border-radius: 12px;
+    padding: 22px 26px; text-align: center;
+  }
+  .timer-box .t { font-size: 11px; color: #888; letter-spacing: 1px; margin-bottom: 12px; }
+  .timer-values { display: flex; justify-content: center; gap: 20px; }
+  .timer-unit { display: flex; flex-direction: column; align-items: center; }
+  .timer-unit span { font-size: 28px; font-weight: 700; color: #fff; line-height: 1; }
+  .timer-unit small { font-size: 10px; color: #777; text-transform: uppercase; margin-top: 4px; }
+
+  .dl-btn {
+    display: none;
+    width: 100%; max-width: 660px; margin-top: 18px; padding: 15px;
+    background: var(--ok); color: #fff; border: none; border-radius: 10px;
+    font-size: 15px; font-weight: 600; cursor: pointer; transition: .15s;
+    text-decoration: none; text-align: center;
+  }
+  .dl-btn:hover { filter: brightness(1.15); }
+  .dl-btn.show { display: block; }
+
+  .lock-note {
+    max-width: 660px; margin-top: 18px;
+    background: rgba(224,82,82,.08); border: 1px solid var(--off); border-radius: 10px;
+    padding: 16px 20px; font-size: 13px; color: var(--off);
+  }
+  .lock-note.hide { display: none; }
+
+  .box {
+    width: 100%; max-width: 380px;
+    background: var(--panel); border: 2px solid var(--accent); border-radius: 12px;
+    padding: 26px; text-align: center;
+    box-shadow: 0 0 32px rgba(123,47,190,.22);
+  }
+  .box h2 { color: #fff; font-size: 15px; margin-bottom: 18px; letter-spacing: 1px; }
+  .amounts { display: flex; gap: 10px; justify-content: center; margin-bottom: 18px; flex-wrap: wrap; }
+  .amounts button {
+    padding: 10px 16px; background: #1A1A1A; color: #CCC;
+    border: 1px solid var(--line); border-radius: 8px; font-size: 14px;
+    cursor: pointer; transition: .15s;
+  }
+  .amounts button:hover { border-color: var(--accent); color: #fff; }
+  .amounts button.sel { background: var(--accent); color: #fff; border-color: var(--accent); }
+  
+  .promo-row {
+    display: flex; gap: 8px; margin-top: 18px;
+  }
+  .promo-row input {
+    flex: 1; padding: 12px 14px; background: #1A1A1A; color: #fff;
+    border: 1px solid var(--line); border-radius: 8px; font-size: 14px; outline: none;
+    transition: .15s; user-select: text;
+  }
+  .promo-row input:focus { border-color: var(--accent); }
+  .promo-row button {
+    padding: 0 16px; background: #1A1A1A; color: #CCC;
+    border: 1px solid var(--line); border-radius: 8px; font-size: 14px;
+    cursor: pointer; transition: .15s;
+  }
+  .promo-row button:hover { border-color: var(--accent); color: #fff; background: var(--accent); }
+
+  .big-btn {
+    width: 100%; padding: 14px; background: var(--accent); color: #fff;
+    border: none; border-radius: 8px; font-size: 15px; font-weight: 600;
+    cursor: pointer; transition: .15s;
+  }
+  .big-btn:hover { filter: brightness(1.2); }
+  .big-btn:active { transform: scale(.97); }
+  .big-btn:disabled { background: #333; color: #777; cursor: not-allowed; }
+
+  .item-box {
+    width: 100%; max-width: 380px;
+    background: var(--panel); border: 2px solid var(--line); border-radius: 12px;
+    padding: 26px; text-align: center;
+  }
+  .item-box .name { font-size: 17px; color: #fff; margin-bottom: 8px; }
+  .item-box .price { font-size: 30px; color: var(--accent2); font-weight: 700; margin-bottom: 18px; }
+  .item-box .price s { font-size: 16px; color: #666; margin-right: 8px; }
+  .item-box .big-btn { background: #1A1A1A; color: #CCC; border: 1px solid var(--line); }
+  .item-box .big-btn:hover { border-color: var(--accent); color: #fff; background: var(--accent); }
+  .item-box .big-btn:disabled { background: #222; color: #555; cursor: not-allowed; border-color: var(--line); }
+
+  .download-btn {
+    display: none;
+    width: 100%; margin-top: 12px; padding: 14px;
+    background: var(--ok); color: #fff; border: none; border-radius: 8px;
+    font-size: 15px; font-weight: 600; cursor: pointer; transition: .15s;
+    text-decoration: none; text-align: center;
+  }
+  .download-btn:hover { filter: brightness(1.15); }
+  .download-btn.show { display: block; }
+
+  .profile-wrap {
+    position: relative;
+    max-width: 420px;
+    background: var(--panel); border: 2px solid var(--accent); border-radius: 12px;
+    padding: 28px; box-shadow: 0 0 32px rgba(123,47,190,.22);
+  }
+  .close-btn {
+    position: absolute; top: 12px; right: 12px;
+    width: 30px; height: 30px; border-radius: 8px;
+    background: #1A1A1A; border: 1px solid var(--line); color: #888;
+    font-size: 18px; line-height: 1; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: .15s;
+  }
+  .close-btn:hover { border-color: var(--off); color: var(--off); }
+
+  .profile-head { display: flex; align-items: center; gap: 16px; margin-bottom: 22px; }
+  .profile-ava {
+    width: 64px; height: 64px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    display: flex; align-items: center; justify-content: center;
+    font-size: 24px; font-weight: 800; color: #fff;
+  }
+  .profile-head .meta .n { color: #fff; font-size: 16px; font-weight: 600; }
+  .profile-head .meta .e { color: #888; font-size: 12px; margin-top: 3px; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 11px; color: #888; letter-spacing: 1px; margin-bottom: 6px; }
+  .field input {
+    width: 100%; padding: 12px 14px; background: #1A1A1A; color: #fff;
+    border: 1px solid var(--line); border-radius: 8px; font-size: 14px; outline: none;
+    transition: .15s; user-select: text;
+  }
+  .field input:focus { border-color: var(--accent); }
+  .switch-link { text-align: center; font-size: 12px; color: #888; margin-top: 14px; }
+  .switch-link a { color: var(--accent2); cursor: pointer; text-decoration: none; }
+  .switch-link a:hover { text-decoration: underline; }
+  .err { color: var(--off); font-size: 12px; text-align: center; margin-top: 10px; min-height: 16px; }
+
+  .history-box {
+    max-width: 660px; margin-top: 18px;
+    background: var(--panel); border: 2px solid var(--line); border-radius: 12px;
+    padding: 22px 26px;
+  }
+  .history-box .t { font-size: 11px; color: #888; letter-spacing: 1px; margin-bottom: 16px; }
+  .history-item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 0; border-bottom: 1px solid #1E1E1E; font-size: 13px;
+  }
+  .history-item:last-child { border-bottom: none; }
+  .history-item .h-type { color: #fff; }
+  .history-item .h-date { color: #666; font-size: 11px; margin-left: 10px; }
+  .history-item .h-amount { font-weight: 700; }
+  .history-item .h-amount.plus { color: var(--ok); }
+  .history-item .h-amount.minus { color: var(--off); }
+  .history-empty { color: #666; font-size: 13px; text-align: center; padding: 10px 0; }
+</style>
+</head>
+<body>
+<canvas id="snow"></canvas>
+
+<header>
+  <div class="brand">
+    <div class="mark">Q</div>
+    <div class="name"><b>quincy.lua</b><small>private build</small></div>
+  </div>
+  <div class="spacer"></div>
+  <div class="hud-right">
+    <div class="status"><div class="dot" id="statusDot"></div><span id="statusText">не активен</span></div>
+    <div class="balance">
+      <div class="lbl">БАЛАНС</div>
+      <div class="val"><span id="hdrBalance">0</span><span> ₽</span></div>
+    </div>
+    <div class="avatar" id="avatarBtn" onclick="openProfile()">U</div>
+  </div>
+</header>
+
+<aside>
+  <div class="item active" data-pane="dashboard"><span class="ico">◈</span> Dashboard</div>
+  <div class="item" data-pane="buy"><span class="ico">⌁</span> Покупка</div>
+  <div class="item" data-pane="pay"><span class="ico">＋</span> Оплатить</div>
+  <div class="item" data-pane="info"><span class="ico">ℹ</span> Информация</div>
+</aside>
+
+<main>
+  <div class="pane active" id="dashboard">
+    <h1>Dashboard</h1>
+    <div class="sub">Панель управления quincy.lua</div>
+
+    <div class="desc-box">
+      <p><span class="hl">quincy.lua</span> — приватный Lua-скрипт для CS:GO HvH, собранный под связку с популярными инжекторами (Gamesense, Fatality, Onetap-совместимые загрузчики).</p>
+      <p>Интерфейс выполнен в стиле <span class="hl">Neverlose</span>: тёмное меню, акцентные ползунки и переключатели, сохранение конфига.</p>
+      <p>Написан на Lua 5.1, без внешних зависимостей. Весит 3 МБ.</p>
+    </div>
+
+    <div class="sub-card" id="luaCard">
+      <div class="info">
+        <div class="t">LUA</div>
+        <div class="v" id="luaVal">Не куплена</div>
+      </div>
+      <div class="pill" id="luaPill">НЕТ</div>
+    </div>
+
+    <div class="sub-card" id="subCard">
+      <div class="info">
+        <div class="t">СТАТУС ПОДПИСКИ</div>
+        <div class="v" id="subVal">Не активен</div>
+      </div>
+      <div class="pill" id="subPill">OFF</div>
+    </div>
+
+    <div class="news-card">
+      <div class="t">НОВОСТИ И ОБНОВЛЕНИЯ</div>
+
+      <div class="news-item">
+        <div class="head">
+          <span class="ver">v1.4</span>
+          <span class="date">27.11.2026</span>
+          <span class="badge">NEW</span>
+        </div>
+        <div class="text">Добавлен resolver нового поколения: brute-force по 8 углам, история попаданий хранится 32 тика. Anti-aim получил режим freestanding.</div>
+      </div>
+
+      <div class="news-item">
+        <div class="head">
+          <span class="ver">v1.3</span>
+          <span class="date">19.11.2026</span>
+        </div>
+        <div class="text">Aimbot: приоритет хитбоксов переработан, срыв с головы снижен. Wallhack теперь корректно работает через дым на дистанции до 40 метров.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="pane" id="buy">
+    <h1>Покупка</h1>
+    <div class="sub">Купи quincy.lua с баланса</div>
+    <div class="item-box">
+      <div class="name">quincy.lua</div>
+      <div class="price" id="luaPrice">99 ₽</div>
+      <button class="big-btn" id="buyBtn" onclick="buyItem()">Купить с баланса</button>
+      <a class="download-btn" id="downloadBtn"
+         href="https://drive.google.com/file/d/1ktgpraYl5Ns_SKyieMmcqCJ_bMdXBCez/view?usp=drive_link"
+         target="_blank" rel="noopener">Скачать quincy.lua</a>
+    </div>
+  </div>
+
+  <div class="pane" id="pay">
+    <h1>Оплатить</h1>
+    <div class="sub">Пополни баланс</div>
+    <div class="box">
+      <h2>ПОПОЛНИТЬ БАЛАНС</h2>
+      <div class="amounts" id="amounts">
+        <button data-v="50">50 ₽</button>
+        <button data-v="99">99 ₽</button>
+        <button data-v="199">199 ₽</button>
+        <button data-v="499">499 ₽</button>
+      </div>
+      <button class="big-btn" onclick="topUp()">Пополнить</button>
+      
+      <div class="promo-row" style="margin-top: 24px; border-top: 1px solid var(--line); padding-top: 18px;">
+        <input id="promoInput" type="text" placeholder="Промокод на скидку">
+        <button onclick="applyPromo()">Применить</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="pane" id="info">
+    <h1>Информация</h1>
+    <div class="sub">Обновления и выдача новых версий</div>
+
+    <div class="info-card">
+      <h2>Как работают обновления</h2>
+      <p>При обновлении <span class="hl">quincy.lua</span> мы заливаем новую версию сюда. У кого Lua куплена — она будет выдаваться сразу, без повторной оплаты.</p>
+    </div>
+
+    <div class="timer-box">
+      <div class="t">ДО ВЫХОДА НОВОЙ ВЕРСИИ (v1.5)</div>
+      <div class="timer-values" id="timer">
+        <div class="timer-unit"><span id="t-days">02</span><small>дня</small></div>
+        <div class="timer-unit"><span id="t-hours">00</span><small>часов</small></div>
+        <div class="timer-unit"><span id="t-mins">00</span><small>минут</small></div>
+        <div class="timer-unit"><span id="t-secs">00</span><small>секунд</small></div>
+      </div>
+    </div>
+
+    <a class="dl-btn" id="newVersionBtn"
+       href="https://drive.google.com/file/d/1ktgpraYl5Ns_SKyieMmcqCJ_bMdXBCez/view?usp=drive_link"
+       target="_blank" rel="noopener">Скачать новую версию Lua</a>
+    <div class="lock-note" id="lockNote">Lua не куплена — скачивание новых версий недоступно.</div>
+  </div>
+
+  <div class="pane" id="profile">
+    <h1>Профиль</h1>
+    <div class="sub" id="profileSub">Регистрация аккаунта</div>
+
+    <div class="profile-wrap">
+      <button class="close-btn" onclick="closeProfile()">×</button>
+      <div class="profile-head">
+        <div class="profile-ava" id="profileAva">U</div>
+        <div class="meta">
+          <div class="n" id="profileName">Гость</div>
+          <div class="e" id="profileEmail">аккаунт не создан</div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>ЛОГИН</label>
+        <input id="inLogin" type="text" placeholder="введи логин" autocomplete="off">
+      </div>
+      <div class="field">
+        <label>ПАРОЛЬ</label>
+        <input id="inPass" type="password" placeholder="введи пароль">
+      </div>
+      <div class="field" id="emailField">
+        <label>EMAIL</label>
+        <input id="inEmail" type="email" placeholder="you@mail.ru">
+      </div>
+
+      <button class="big-btn" id="authBtn" onclick="authSubmit()">Зарегистрироваться</button>
+      <div class="switch-link">
+        <span id="switchText">Уже есть аккаунт?</span>
+        <a onclick="toggleMode()" id="switchMode">Войти</a>
+      </div>
+      <div class="err" id="authErr"></div>
+    </div>
+
+    <div class="history-box">
+      <div class="t">ИСТОРИЯ ПОКУПОК</div>
+      <div id="historyList">
+        <div class="history-empty">История пуста</div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+const PAYMENT_URL = "";
+const STORE = 'quincy_state';
+
+let balance = 0;
+let selectedAmount = 99;
+let subscribed = false;
+let account = null;
+let history = [];
+let mode = 'register';
+
+// Скидки
+let currentDiscount = 0; // 0 = нет скидки, 10 = 10%, 25 = 25%
+let promoExpiresAt = 0;  // Время окончания промокода
+
+function save() {
+  localStorage.setItem(STORE, JSON.stringify({ balance, selectedAmount, subscribed, account, history, promoExpiresAt, currentDiscount }));
+}
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(STORE));
+    if (!s) return;
+    balance = s.balance || 0;
+    selectedAmount = s.selectedAmount || 99;
+    subscribed = !!s.subscribed;
+    account = s.account || null;
+    history = s.history || [];
+    promoExpiresAt = s.promoExpiresAt || 0;
+    currentDiscount = s.currentDiscount || 0;
+    
+    // Проверка истечения промокода
+    if (promoExpiresAt && Date.now() > promoExpiresAt) {
+      currentDiscount = 0;
+      promoExpiresAt = 0;
+    }
+  } catch (e) {}
+}
+load();
+
+const hdrBalance = document.getElementById('hdrBalance');
+const buyBtn = document.getElementById('buyBtn');
+const downloadBtn = document.getElementById('downloadBtn');
+const statusDot = document.getElementById('statusDot');
+const statusText = document.getElementById('statusText');
+const subVal = document.getElementById('subVal');
+const subPill = document.getElementById('subPill');
+const avatarBtn = document.getElementById('avatarBtn');
+const luaCard = document.getElementById('luaCard');
+const luaVal = document.getElementById('luaVal');
+const luaPill = document.getElementById('luaPill');
+const newVersionBtn = document.getElementById('newVersionBtn');
+const lockNote = document.getElementById('lockNote');
+const luaPrice = document.getElementById('luaPrice');
+
+let audioCtx = null;
+function getCtx() {
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    audioCtx = new AC();
+  }
+  return audioCtx;
+}
+
+function playTick() {
+  try {
+    const ctx = getCtx();
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(900, now);
+    osc.frequency.exponentialRampToValueAtTime(400, now + 0.04);
+    gain.gain.setValueAtTime(0.12, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.05);
+  } catch (e) {}
+}
+
+function playApplePaySound() {
+  try {
+    const ctx = getCtx();
+    const now = ctx.currentTime;
+    function tone(freq, start, dur, vol) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0, now + start);
+      gain.gain.linearRampToValueAtTime(vol, now + start + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + start + dur);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now + start);
+      osc.stop(now + start + dur);
+    }
+    tone(1320, 0, 0.12, 0.25);
+    tone(1760, 0.12, 0.18, 0.22);
+  } catch (e) {}
+}
+
+function updateBalance() {
+  hdrBalance.textContent = balance;
+  const finalPrice = Math.floor(99 * (1 - currentDiscount / 100));
+  
+  if (currentDiscount > 0 && !subscribed) {
+    luaPrice.innerHTML = `<s>99 ₽</s> ${finalPrice} ₽`;
+  } else {
+    luaPrice.innerHTML = `99 ₽`;
+  }
+
+  buyBtn.disabled = balance < finalPrice || subscribed;
+  buyBtn.textContent = subscribed ? 'Куплено ✓' : `Купить за ${subscribed ? 99 : finalPrice} ₽`;
+  downloadBtn.classList.toggle('show', subscribed);
+  newVersionBtn.classList.toggle('show', subscribed);
+  lockNote.classList.toggle('hide', subscribed);
+}
+
+function updateStatus() {
+  if (subscribed) {
+    luaCard.classList.add('active');
+    luaVal.textContent = 'Куплена';
+    luaPill.textContent = 'ЕСТЬ';
+    statusDot.classList.add('on');
+    statusText.textContent = 'активен';
+  } else {
+    luaCard.classList.remove('active');
+    luaVal.textContent = 'Не куплена';
+    luaPill.textContent = 'НЕТ';
+    statusDot.classList.remove('on');
+    statusText.textContent = 'не активен';
+  }
+  subVal.textContent = 'Не активен';
+  subPill.textContent = 'OFF';
+}
+
+function renderHistory() {
+  const list = document.getElementById('historyList');
+  if (history.length === 0) {
+    list.innerHTML = '<div class="history-empty">История пуста</div>';
+    return;
+  }
+  list.innerHTML = history.map(h => `
+    <div class="history-item">
+      <div>
+        <span class="h-type">${h.type}</span>
+        <span class="h-date">${h.date}</span>
+      </div>
+      <div class="h-amount ${h.amount > 0 ? 'plus' : 'minus'}">${h.amount > 0 ? '+' : ''}${h.amount} ₽</div>
+    </div>
+  `).join('');
+}
+
+function addHistory(type, amount) {
+  const now = new Date();
+  const date = now.toLocaleDateString('ru-RU') + ' ' + now.toLocaleTimeString('ru-RU', {hour: '2-digit', minute:'2-digit'});
+  history.unshift({ type, amount, date });
+  if (history.length > 20) history.pop();
+  save();
+  renderHistory();
+}
+
+function renderAccount() {
+  if (account) {
+    document.getElementById('profileName').textContent = account.login;
+    document.getElementById('profileEmail').textContent = account.email || 'аккаунт создан';
+    document.getElementById('profileAva').textContent = account.login[0].toUpperCase();
+    avatarBtn.textContent = account.login[0].toUpperCase();
+    document.getElementById('profileSub').textContent = 'Аккаунт активен';
+  } else {
+    document.getElementById('profileName').textContent = 'Гость';
+    document.getElementById('profileEmail').textContent = 'аккаунт не создан';
+    document.getElementById('profileAva').textContent = 'U';
+    avatarBtn.textContent = 'U';
+    document.getElementById('profileSub').textContent = 'Регистрация аккаунта';
+  }
+}
+
+function renderAmounts() {
+  document.querySelectorAll('#amounts button').forEach(b => {
+    b.classList.toggle('sel', +b.dataset.v === selectedAmount);
+    b.onclick = () => {
+      selectedAmount = +b.dataset.v;
+      document.querySelectorAll('#amounts button').forEach(x => x.classList.remove('sel'));
+      b.classList.add('sel');
+      save();
+    };
+  });
+}
+
+function topUp() {
+  if (PAYMENT_URL) {
+    window.open(PAYMENT_URL, '_blank');
+  } else {
+    balance += selectedAmount;
+    updateBalance();
+    playApplePaySound();
+    addHistory('Пополнение баланса', selectedAmount);
+    save();
+  }
+}
+
+function applyPromo() {
+  const inp = document.getElementById('promoInput');
+  const code = inp.value.trim().toUpperCase();
+  if (!code) return;
+
+  let discount = 0;
+  if (code === 'QUINCY10') discount = 10;
+  else if (code === 'BOOST') discount = 25;
+
+  if (discount > 0) {
+    currentDiscount = discount;
+    promoExpiresAt = Date.now() + 24 * 60 * 60 * 1000; // +24 часа
+    playApplePaySound();
+    inp.value = '';
+    inp.placeholder = `Скидка ${discount}% активирована на 24 часа`;
+    setTimeout(() => inp.placeholder = 'Промокод на скидку', 3000);
+    updateBalance();
+    save();
+  } else {
+    inp.style.borderColor = 'var(--off)';
+    inp.value = '';
+    inp.placeholder = 'Неверный промокод';
+    setTimeout(() => { inp.style.borderColor = ''; inp.placeholder = 'Промокод на скидку'; }, 2000);
+  }
+}
+
+function buyItem() {
+  const finalPrice = Math.floor(99 * (1 - currentDiscount / 100));
+  if (balance < finalPrice || subscribed) return;
+  
+  balance -= finalPrice;
+  subscribed = true;
+  currentDiscount = 0; // Промокод сгорает после покупки
+  promoExpiresAt = 0;
+  
+  updateBalance();
+  updateStatus();
+  playApplePaySound();
+  addHistory(`Покупка quincy.lua ${finalPrice < 99 ? '(со скидкой)' : ''}`, -finalPrice);
+  save();
+}
+
+function openProfile() {
+  playTick();
+  renderAccount();
+  renderHistory();
+  show('profile');
+}
+function closeProfile() {
+  playTick();
+  show('dashboard');
+}
+
+function toggleMode() {
+  playTick();
+  mode = mode === 'register' ? 'login' : 'register';
+  document.getElementById('emailField').style.display = mode === 'register' ? 'block' : 'none';
+  document.getElementById('authBtn').textContent = mode === 'register' ? 'Зарегистрироваться' : 'Войти';
+  document.getElementById('switchText').textContent = mode === 'register' ? 'Уже есть аккаунт?' : 'Нет аккаунта?';
+  document.getElementById('switchMode').textContent = mode === 'register' ? 'Войти' : 'Зарегистрироваться';
+  document.getElementById('authErr').textContent = '';
+}
+
+function authSubmit() {
+  const login = document.getElementById('inLogin').value.trim();
+  const pass = document.getElementById('inPass').value;
+  const email = document.getElementById('inEmail').value.trim();
+  const err = document.getElementById('authErr');
+
+  if (login.length < 3) { err.textContent = 'Логин минимум 3 символа'; return; }
+  if (pass.length < 4) { err.textContent = 'Пароль минимум 4 символа'; return; }
+  if (mode === 'register' && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    err.textContent = 'Введи корректный email'; return;
+  }
+
+  err.textContent = '';
+  account = { login, email: mode === 'register' ? email : (account ? account.email : '') };
+  renderAccount();
+  document.getElementById('authBtn').textContent = 'Сохранено ✓';
+  playApplePaySound();
+  save();
+}
+
+function show(pane) {
+  document.querySelectorAll('aside .item').forEach(x =>
+    x.classList.toggle('active', x.dataset.pane === pane));
+  document.querySelectorAll('.pane').forEach(x =>
+    x.classList.toggle('active', x.id === pane));
+}
+document.querySelectorAll('aside .item').forEach(it => {
+  it.onclick = () => { playTick(); show(it.dataset.pane); };
+});
+
+// Таймер (2 дня с момента открытия)
+let targetDate = localStorage.getItem('quincy_target');
+if (!targetDate) {
+  targetDate = Date.now() + 2 * 24 * 60 * 60 * 1000;
+  localStorage.setItem('quincy_target', targetDate);
+}
+
+function updateTimer() {
+  const now = Date.now();
+  const diff = targetDate - now;
+  
+  if (diff <= 0) {
+    document.getElementById('timer').innerHTML = '<div style="color:#4CAF50;font-weight:bold;font-size:18px;">ОБНОВЛЕНИЕ УЖЕ ВЫШЛО</div>';
+    return;
+  }
+  
+  const d = Math.floor(diff / (1000 * 60 * 60 * 24));
+  const h = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+  const m = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+  const s = Math.floor((diff % (1000 * 60)) / 1000);
+  
+  document.getElementById('t-days').textContent = String(d).padStart(2, '0');
+  document.getElementById('t-hours').textContent = String(h).padStart(2, '0');
+  document.getElementById('t-mins').textContent = String(m).padStart(2, '0');
+  document.getElementById('t-secs').textContent = String(s).padStart(2, '0');
+}
+setInterval(updateTimer, 1000);
+updateTimer();
+
+renderAmounts();
+updateBalance();
+updateStatus();
+renderAccount();
+renderHistory();
+
+const c = document.getElementById('snow');
+const ctx = c.getContext('2d');
+let W, H, flakes = [];
+function resize() { W = c.width = innerWidth; H = c.height = innerHeight; }
+addEventListener('resize', resize); resize();
+for (let i = 0; i < 160; i++) {
+  flakes.push({
+    x: Math.random() * W, y: Math.random() * H,
+    r: Math.random() * 2.2 + 0.4,
+    vy: Math.random() * 0.8 + 0.3,
+    vx: Math.random() * 0.4 - 0.2,
+    a: Math.random() * 0.6 + 0.2
+  });
+}
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  for (const f of flakes) {
+    ctx.beginPath();
+    ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,255,255,' + f.a + ')';
+    ctx.fill();
+    f.y += f.vy; f.x += f.vx;
+    if (f.y > H) { f.y = -4; f.x = Math.random() * W; }
+    if (f.x > W) f.x = 0;
+    if (f.x < 0) f.x = W;
+  }
+  requestAnimationFrame(draw);
+}
+draw();
+</script>
+</body>
+</html>
