@@ -1,0 +1,1169 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>quincy.lua | Premium HvH</title>
+<style>
+  :root {
+    --bg: #11100e;
+    --bg-deep: #0b0a09;
+    --panel: #191816;
+    --panel-2: #1f1e1a;
+    --border: #2c2a25;
+    --border-soft: #24221e;
+    --accent: #d9bb8b;
+    --accent-2: #b58d58;
+    --accent-dim: rgba(217, 187, 139, 0.10);
+    --text: #ece8e0;
+    --text-soft: #b6b0a5;
+    --muted: #858077;
+    --success: #9fbe67;
+    --danger: #e0705f;
+    --radius: 12px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+    overflow: hidden;
+  }
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background:
+      radial-gradient(900px 500px at 78% -10%, rgba(217,187,139,.07), transparent 70%),
+      radial-gradient(700px 500px at 5% 110%, rgba(217,187,139,.04), transparent 70%);
+  }
+  #bg-canvas, #snow { display: none !important; }
+
+  /* ---------- Top navigation ---------- */
+  aside {
+    position: fixed; top: 0; left: 0; right: 0; height: 66px; z-index: 20;
+    background: rgba(11,10,9,.94);
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(14px);
+    display: flex; align-items: center; gap: 26px;
+    padding: 0 34px;
+  }
+  .brand { display: flex; align-items: center; gap: 11px; padding: 0; margin: 0 10px 0 0; border: 0; }
+  .brand .mark {
+    width: 34px; height: 34px; border-radius: 9px;
+    background: linear-gradient(135deg, #f0d6a6, #a97c43);
+    color: #16120c; display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 17px;
+  }
+  .brand .name b { display: block; font-size: 14px; letter-spacing: .3px; color: #fff; }
+  .brand .name small { display: block; font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); margin-top: 2px; }
+
+  aside .nav-group { display: flex; align-items: center; gap: 2px; margin: 0; }
+  aside .nav-title { display: none; }
+  aside .item {
+    padding: 9px 13px; border-radius: 8px; font-size: 13px; font-weight: 500;
+    color: var(--muted); cursor: pointer; display: flex; align-items: center; gap: 8px;
+    transition: color .15s, background .15s; white-space: nowrap;
+  }
+  aside .item:hover { color: var(--text); background: rgba(255,255,255,.045); }
+  aside .item.active { color: #fff; background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--border); }
+  aside .item .ico { font-size: 14px; width: 16px; text-align: center; color: var(--accent-2); }
+
+  /* ---------- Content ---------- */
+  main {
+    position: fixed; top: 66px; left: 0; right: 0; bottom: 0; z-index: 5;
+    overflow-y: auto; padding: 26px 40px 90px;
+  }
+  main::-webkit-scrollbar, .chat-messages::-webkit-scrollbar { width: 8px; }
+  main::-webkit-scrollbar-thumb, .chat-messages::-webkit-scrollbar-thumb { background: #33302a; border-radius: 8px; }
+  aside .header-bar { display: flex; align-items: center; gap: 12px; margin: 0 0 0 auto; }
+  .status { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--danger); }
+  .dot.on { background: var(--success); box-shadow: 0 0 10px rgba(159,190,103,.6); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1 } 50% { opacity: .45 } }
+  .balance-card {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 8px; padding: 7px 13px;
+  }
+  .balance-card .lbl { font-size: 10px; letter-spacing: 1px; color: var(--muted); font-weight: 600; }
+  .balance-card .val { font-size: 14px; font-weight: 700; color: var(--accent); }
+  .lang-btn {
+    background: transparent; border: 1px solid var(--border); color: var(--muted);
+    border-radius: 8px; padding: 7px 10px; font: inherit; font-size: 11px; font-weight: 700;
+    letter-spacing: 1px; cursor: pointer; transition: .15s;
+  }
+  .lang-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .avatar {
+    width: 34px; height: 34px; border-radius: 50%; background: var(--panel-2);
+    border: 1px solid var(--border); display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 700; cursor: pointer; transition: .15s;
+  }
+  .avatar:hover { border-color: var(--accent); }
+
+  .pane { display: none; max-width: 1120px; margin: 0 auto; animation: fadeIn .35s ease-out; }
+  .pane.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
+  #center.pane { animation: none; }
+
+  h1 { font-size: 28px; font-weight: 700; letter-spacing: -.5px; color: #fff; margin-bottom: 6px; }
+  .sub { font-size: 14px; color: var(--muted); margin-bottom: 28px; }
+
+  /* ---------- Hero (dashboard) ---------- */
+  .hero { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 36px; align-items: center; padding: 26px 0 30px; }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 9px;
+    font-size: 10px; font-weight: 700; letter-spacing: 2.2px; text-transform: uppercase;
+    color: var(--accent); background: var(--accent-dim);
+    border: 1px solid rgba(217,187,139,.28); border-radius: 999px; padding: 6px 12px;
+  }
+  .eyebrow::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+  .hero h1 { font-size: clamp(34px, 4.2vw, 58px); line-height: 1; letter-spacing: -2px; text-transform: uppercase; margin: 18px 0 12px; font-weight: 800; }
+  .hero h1 em { display: block; font-style: normal; font-size: .42em; letter-spacing: 7px; color: var(--accent); margin-top: 12px; font-weight: 600; }
+  .hero .lead { font-size: 13px; line-height: 1.75; color: var(--text-soft); max-width: 560px; }
+  .hero .lead b { color: var(--text); font-weight: 600; }
+  .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+  .hero-actions .btn { width: auto; min-width: 172px; }
+  .hero-note { margin-top: 18px; font-size: 11px; color: var(--muted); letter-spacing: .3px; }
+
+  .hero-spec {
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 22px; display: flex; flex-direction: column; gap: 2px;
+  }
+  .hero-spec .spec-top {
+    font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted);
+    padding-bottom: 12px; border-bottom: 1px solid var(--border); margin-bottom: 6px;
+  }
+  .hero-spec .spec-row { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--border-soft); font-size: 12px; }
+  .hero-spec .spec-row:last-child { border-bottom: 0; }
+  .hero-spec .spec-row span { color: var(--muted); }
+  .hero-spec .spec-row b { color: var(--text); font-weight: 600; text-align: right; }
+
+  .stat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 38px; }
+  .stat {
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 18px 20px; display: flex; align-items: center; gap: 14px;
+  }
+  .stat .num { font-size: 20px; font-weight: 800; color: var(--accent); letter-spacing: -.5px; }
+  .stat .lbl { font-size: 11px; color: var(--muted); line-height: 1.5; text-transform: uppercase; letter-spacing: 1px; }
+
+  .section-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 18px; }
+  .section-head h2 { font-size: 17px; font-weight: 700; color: #fff; }
+  .section-head span { font-size: 11px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
+
+  /* ---------- Cards / grid ---------- */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 22px; transition: border-color .18s, background .18s;
+  }
+  .card:hover { border-color: rgba(217,187,139,.45); background: var(--panel-2); }
+  .card .card-title { font-size: 15px; font-weight: 700; color: #fff; margin-bottom: 10px; }
+  .card p { font-size: 13px; color: var(--text-soft); line-height: 1.75; }
+
+  .shop-card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 34px 28px; text-align: center; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; transition: border-color .2s;
+  }
+  .shop-card:hover { border-color: rgba(217,187,139,.45); }
+  .shop-card .tag { font-size: 9px; font-weight: 800; letter-spacing: 1.6px; text-transform: uppercase; padding: 5px 9px; border-radius: 5px; margin-bottom: 16px; }
+  .shop-card.paid .tag { background: var(--accent-dim); color: var(--accent); border: 1px solid rgba(217,187,139,.4); }
+  .shop-card.free .tag { background: rgba(159,190,103,.1); color: var(--success); border: 1px solid rgba(159,190,103,.4); }
+  .shop-card .item-name { font-size: 22px; font-weight: 700; color: #fff; margin-bottom: 6px; }
+  .shop-card .item-price { font-size: 38px; font-weight: 800; color: var(--accent); margin-bottom: 22px; letter-spacing: -1px; }
+  .shop-card .item-price s { font-size: 19px; color: var(--muted); margin-right: 8px; font-weight: 400; }
+  .shop-card.free .item-price { color: var(--success); }
+  .shop-card p { max-width: 320px; font-size: 13px !important; }
+
+  /* ---------- Buttons / forms ---------- */
+  .btn {
+    width: 100%; padding: 13px 18px; border: 0; border-radius: 8px;
+    font-size: 13px; font-weight: 700; letter-spacing: .3px; cursor: pointer;
+    font-family: inherit; text-decoration: none; display: inline-block; text-align: center;
+    transition: background .15s, transform .15s, border-color .15s;
+  }
+  .btn:hover { transform: translateY(-1px); }
+  .btn:disabled { background: #25231f; color: #66625b; cursor: not-allowed; transform: none; }
+  .btn-accent { background: var(--accent); color: #17130c; }
+  .btn-accent:hover { background: #eccf9f; }
+  .btn-success { background: var(--success); color: #12160a; }
+  .btn-success:hover { background: #b2ce7a; }
+  .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+  .btn-outline:hover { border-color: var(--accent); background: var(--accent-dim); }
+
+  .form-box { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 30px; max-width: 440px; }
+  .form-title { font-size: 16px; font-weight: 700; color: #fff; margin-bottom: 22px; }
+  .field { margin-bottom: 18px; }
+  .field label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 8px; font-weight: 600; letter-spacing: .8px; text-transform: uppercase; }
+  .field input, .input-group input, .chat-input input {
+    width: 100%; padding: 12px 14px; background: var(--bg-deep); color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px; font-size: 13px;
+    outline: none; font-family: inherit; transition: border-color .15s;
+  }
+  .field input:focus, .input-group input:focus, .chat-input input:focus { border-color: var(--accent); }
+  .amounts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 22px; }
+  .amounts button {
+    padding: 12px; background: var(--bg-deep); color: var(--text-soft);
+    border: 1px solid var(--border); border-radius: 8px; font-size: 14px; font-weight: 600;
+    cursor: pointer; font-family: inherit; transition: .15s;
+  }
+  .amounts button:hover { border-color: var(--accent); }
+  .amounts button.sel { border-color: var(--accent); background: var(--accent-dim); color: var(--accent); }
+  .promo-box { margin-top: 24px; padding-top: 22px; border-top: 1px solid var(--border); }
+  .input-group { display: flex; gap: 8px; }
+  .input-group .btn { width: auto; padding: 12px 18px; }
+
+  .search-box { display: flex; gap: 10px; max-width: 520px; margin-top: 26px; }
+  .search-box input { flex: 1; }
+  .search-box .btn { width: auto; white-space: nowrap; }
+
+  /* ---------- Timer / chat / profile ---------- */
+  .timer-values { display: flex; gap: 12px; margin-top: 4px; }
+  .timer-unit { background: var(--bg-deep); border: 1px solid var(--border); border-radius: 8px; padding: 14px 10px; min-width: 78px; text-align: center; }
+  .timer-unit span { display: block; font-size: 22px; font-weight: 700; color: var(--accent); }
+  .timer-unit small { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+
+  .chat-container { display: flex; flex-direction: column; height: 540px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; max-width: 820px; }
+  .chat-header { padding: 14px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 11px; background: var(--bg-deep); }
+  .chat-header .ava { width: 32px; height: 32px; border-radius: 8px; background: var(--accent); color: #17130c; display: flex; align-items: center; justify-content: center; font-weight: 800; }
+  .chat-header .title { font-size: 13px; font-weight: 600; }
+  .chat-header .status { margin-left: auto; color: var(--success); font-size: 11px; display: flex; align-items: center; gap: 6px; }
+  .chat-header .status::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--success); }
+  .chat-messages { flex: 1; padding: 22px; overflow-y: auto; display: flex; flex-direction: column; gap: 15px; }
+  .msg { display: flex; gap: 11px; max-width: 82%; animation: msgIn .3s ease-out; }
+  @keyframes msgIn { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
+  .msg.bot { align-self: flex-start; }
+  .msg.user { align-self: flex-end; flex-direction: row-reverse; }
+  .msg .msg-ava { width: 30px; height: 30px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; flex-shrink: 0; }
+  .msg.bot .msg-ava { background: var(--accent); color: #17130c; }
+  .msg.user .msg-ava { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
+  .msg .msg-text { padding: 11px 15px; border-radius: 10px; font-size: 13px; line-height: 1.6; user-select: text; }
+  .msg.bot .msg-text { background: var(--bg-deep); border: 1px solid var(--border); border-top-left-radius: 2px; }
+  .msg.user .msg-text { background: var(--accent-dim); border: 1px solid rgba(217,187,139,.35); border-top-right-radius: 2px; }
+  .typing-dots { display: flex; gap: 4px; align-items: center; height: 14px; }
+  .typing-dots span { width: 5px; height: 5px; background: var(--muted); border-radius: 50%; animation: typing 1.4s infinite ease-in-out both; }
+  .typing-dots span:nth-child(1) { animation-delay: -.32s } .typing-dots span:nth-child(2) { animation-delay: -.16s }
+  @keyframes typing { 0%,80%,100% { transform: scale(0) } 40% { transform: scale(1) } }
+  .chat-input { padding: 14px; border-top: 1px solid var(--border); display: flex; gap: 10px; background: var(--bg-deep); }
+  .chat-input button { padding: 0 20px; background: var(--accent); color: #17130c; border: 0; border-radius: 8px; font-weight: 700; cursor: pointer; font-family: inherit; font-size: 13px; }
+
+  .profile-info { display: flex; align-items: center; gap: 18px; margin-bottom: 28px; }
+  .profile-ava { width: 64px; height: 64px; border-radius: 14px; background: var(--bg-deep); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 700; }
+  .profile-info .meta .n { font-size: 20px; font-weight: 700; color: #fff; }
+  .profile-info .meta .e { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .history-box { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; max-width: 700px; }
+  .history-table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+  .history-table th { text-align: left; font-size: 10px; color: var(--muted); padding: 10px 0; border-bottom: 1px solid var(--border); text-transform: uppercase; letter-spacing: 1px; }
+  .history-table td { padding: 13px 0; font-size: 13px; border-bottom: 1px solid var(--border-soft); }
+  .history-table tr:last-child td { border-bottom: 0; }
+  .history-table .amount { text-align: right; font-weight: 700; }
+  .history-table .amount.plus { color: var(--success); }
+  .history-table .amount.minus { color: var(--danger); }
+
+
+  /* ---------- Toast / cookie ---------- */
+  #toast-container { position: fixed; top: 82px; right: 24px; z-index: 9999; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+  .toast { background: var(--panel); border: 1px solid var(--accent); color: var(--text); padding: 12px 17px; border-radius: 8px; font-size: 13px; opacity: 0; transform: translateY(-8px); transition: .3s; pointer-events: auto; }
+  .toast.show { opacity: 1; transform: none; }
+  #cookie-banner {
+    position: fixed; left: 24px; bottom: 18px; z-index: 50;
+    width: min(480px, calc(100% - 48px)); display: flex; align-items: center; gap: 18px;
+    background: rgba(25,24,22,.96); border: 1px solid var(--border); border-radius: 10px;
+    padding: 14px 18px; box-shadow: 0 12px 40px rgba(0,0,0,.45); backdrop-filter: blur(10px);
+  }
+  #cookie-banner p { font-size: 12px; line-height: 1.6; color: var(--text-soft); flex: 1; }
+  #cookie-banner .btn { width: auto; padding: 10px 18px; }
+
+  @media (max-width: 1100px) {
+    aside { gap: 6px; padding: 0 16px; }
+    aside .item { padding: 8px 9px; font-size: 12px; }
+    aside .item .ico { display: none; }
+    aside .brand .name { display: none; }
+    aside .lang-btn, aside .status { display: none; }
+    main { padding: 22px 20px 90px; }
+  }
+  @media (max-width: 760px) {
+    .hero { grid-template-columns: 1fr; gap: 20px; padding-top: 18px; }
+    .stat-row { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 620px) {
+    .hero h1 { letter-spacing: -1.5px; }
+    #cookie-banner { left: 12px; bottom: 12px; width: calc(100% - 24px); flex-direction: column; align-items: stretch; text-align: center; }
+    #cookie-banner .btn { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<canvas id="bg-canvas"></canvas>
+<canvas id="snow"></canvas>
+<div id="toast-container"></div>
+
+<aside>
+  <div class="brand">
+    <div class="mark">Q</div>
+    <div class="name"><b>quincy.lua</b><small>premium scripts</small></div>
+  </div>
+
+  <div class="nav-group">
+    <div class="nav-title">Обзор</div>
+    <div class="item active" data-pane="dashboard"><span class="ico">◈</span> Панель</div>
+    <div class="item" data-pane="buy"><span class="ico">⌁</span> Покупка</div>
+    <div class="item" data-pane="free"><span class="ico">🎁</span> Бесплатно</div>
+    <div class="item" data-pane="pay"><span class="ico">＋</span> Оплатить</div>
+  </div>
+
+  <div class="nav-group">
+    <div class="nav-title">Информация</div>
+    <div class="item" data-pane="info"><span class="ico">ℹ</span> Информация</div>
+    <div class="item" data-pane="support"><span class="ico">?</span> Поддержка</div>
+  <div class="header-bar">
+    <div class="status"><div class="dot" id="statusDot"></div><span id="statusText">Не активен</span></div>
+    <button class="lang-btn" id="langBtn" onclick="toggleLang()">ENG</button>
+    <div class="balance-card">
+      <span class="lbl">БАЛАНС</span>
+      <span class="val"><span id="hdrBalance">0</span> ₽</span>
+    </div>
+    <div class="avatar" id="avatarBtn" onclick="openProfile()">U</div>
+  </div>
+  </div>
+</aside>
+
+<main>
+
+  <!-- DASHBOARD -->
+  <div class="pane active" id="dashboard">
+    <div class="hero">
+      <div class="hero-copy">
+        <div class="eyebrow">Premium private script</div>
+        <h1>QUINCY.LUA<em>ДЛЯ CS:GO</em></h1>
+        <p class="lead">Приватный скрипт для <b>HvH</b> с продвинутым резольвером, анти-аимом и кастомным интерфейсом. Совместим с <b>GameSense</b>, <b>Fatality</b> и <b>Onetap</b>.</p>
+        <div class="hero-actions">
+          <button class="btn btn-accent" onclick="playTick(); show('buy')">Получить доступ</button>
+          <button class="btn btn-outline" onclick="playTick(); show('info')">Подробнее</button>
+        </div>
+        <div class="hero-note">Лицензия: <span id="luaVal" style="color:var(--danger);font-weight:600;">Не приобретено</span></div>
+      </div>
+      <div class="hero-spec">
+        <div class="spec-top">// спецификация</div>
+        <div class="spec-row"><span>Тип</span><b>Private Lua</b></div>
+        <div class="spec-row"><span>Совместимость</span><b>GameSense / OT</b></div>
+        <div class="spec-row"><span>Обновления</span><b>Бесплатно</b></div>
+        <div class="spec-row"><span>Доступ</span><b>Пожизненный</b></div>
+        <div class="spec-row"><span>Версия</span><b>v1.5</b></div>
+      </div>
+    </div>
+    <div class="stat-row">
+      <div class="stat"><div class="num">01</div><div class="lbl">Private build<br>только для своих</div></div>
+      <div class="stat"><div class="num">24/7</div><div class="lbl">Поддержка<br>на связи</div></div>
+      <div class="stat"><div class="num">v1.5</div><div class="lbl">Обновления<br>бесплатно</div></div>
+    </div>
+
+    <div class="section-head"><h2>Информационная панель</h2><span>// overview</span></div>
+    <div class="grid">
+      <div class="card">
+        <div class="card-title">О скрипте</div>
+        <p>Пожизненный доступ к приватной сборке. Резольвер, анти-аим, визуальные эффекты и регулярные обновления в одном пакете.</p>
+      </div>
+      <div class="card">
+        <div class="card-title">Быстрый поиск</div>
+        <p>Напишите название раздела — покупка, оплата, поддержка — и мы откроем его.</p>
+        <div class="search-box">
+          <input id="siteSearch" type="text" placeholder="Поиск по разделам..." onkeypress="if(event.key==='Enter') siteSearchGo()">
+          <button class="btn btn-outline" onclick="siteSearchGo()">Найти</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SHOP (PAID) -->  <!-- SHOP (PAID) -->
+  <div class="pane" id="buy">
+    <h1>Магазин</h1>
+    <div class="sub">Приобретите пожизненный доступ к приватной версии</div>
+
+    <div class="grid">
+      <div class="shop-card paid">
+        <div class="tag">PREMIUM</div>
+        <div class="item-name">quincy.lua</div>
+        <div class="item-price" id="luaPrice">99 ₽</div>
+        <button class="btn btn-accent" id="buyBtn" onclick="buyItem()">Купить с баланса</button>
+        <button class="btn btn-outline" id="downloadBtn" disabled style="display:none; margin-top:12px;">Скачивание недоступно</button>
+        <div style="font-size:11px; color:var(--muted); margin-top:10px;">Выдача файла временно приостановлена</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FREE SHOP -->
+  <div class="pane" id="free">
+    <h1>Бесплатные скрипты</h1>
+    <div class="sub">Публичные версии и демо-доступ</div>
+
+    <div class="grid">
+      <div class="shop-card free">
+        <div class="tag">FREE</div>
+        <div class="item-name">QuincyLoader</div>
+        <div class="item-price">0 ₽</div>
+        <p style="font-size:13px; color:var(--text-muted); line-height:1.6; margin-bottom:18px; max-width:280px;">Бесплатный лоадер QuincyLoader для запуска скрипта. Нажмите, чтобы начать скачивание.</p>
+        <button class="btn btn-success" id="freeDownloadBtn" onclick="downloadFreeLoader()">Скачать лоадер</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAY -->
+  <div class="pane" id="pay">
+    <h1>Пополнение</h1>
+    <div class="sub">Внесите средства на внутренний баланс</div>
+
+    <div class="form-box">
+      <div class="form-title">Выберите сумму</div>
+      <div class="amounts" id="amounts">
+        <button data-v="50">50 ₽</button>
+        <button data-v="99">99 ₽</button>
+        <button data-v="199">199 ₽</button>
+        <button data-v="499">499 ₽</button>
+      </div>
+      <button class="btn btn-accent" onclick="topUp()">Пополнить</button>
+      
+      <div class="promo-box">
+        <div class="form-title" style="font-size:14px; margin-bottom:12px;">Промокод</div>
+        <div class="input-group">
+          <input id="promoInput" type="text" placeholder="Введите код...">
+          <button class="btn btn-outline" style="width:auto;" onclick="applyPromo()">ОК</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- INFO -->
+  <div class="pane" id="info">
+    <h1>Информация</h1>
+    <div class="sub">Правила и обновления</div>
+
+    <div class="grid">
+      <div class="card">
+        <div class="card-title">Как это работает</div>
+        <p>После покупки вы получаете пожизненный доступ к скрипту. Все будущие обновления выдаются бесплатно в этом же разделе.</p>
+      </div>
+      
+      <div class="card">
+        <div class="card-title">Следующее обновление</div>
+        <div class="timer-values" id="timer">
+          <div class="timer-unit"><span id="t-days">0</span><small>Дней</small></div>
+          <div class="timer-unit"><span id="t-hours">0</span><small>Часов</small></div>
+          <div class="timer-unit"><span id="t-mins">0</span><small>Минут</small></div>
+          <div class="timer-unit"><span id="t-secs">0</span><small>Секунд</small></div>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn btn-outline" id="newVersionBtn" disabled style="display:none; margin-top:24px; max-width:300px;">Скачивание недоступно</button>
+    <div style="color:var(--danger); font-size:14px; margin-top:16px;" id="lockNote">Скачивание lua временно недоступно.</div>
+  </div>
+
+  <!-- SUPPORT -->
+  <div class="pane" id="support">
+    <h1>Поддержка</h1>
+    <div class="sub">ИИ-ассистент ответит на ваши вопросы</div>
+
+    <div class="chat-container">
+      <div class="chat-header">
+        <div class="ava">Q</div>
+        <div class="title">Ассистент Quincy</div>
+        <div class="status">Онлайн</div>
+      </div>
+      <div class="chat-messages" id="chatMessages">
+        <div class="msg bot">
+          <div class="msg-ava">Q</div>
+          <div class="msg-text">Здравствуйте. Я могу помочь с вопросами о покупке, оплате или работе скрипта.</div>
+        </div>
+      </div>
+      <div class="chat-input">
+        <input id="chatInput" type="text" placeholder="Напишите сообщение..." onkeypress="handleChatEnter(event)">
+        <button onclick="sendChatMessage()">Отправить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PROFILE -->
+  <div class="pane" id="profile">
+    <h1>Профиль</h1>
+    <div class="sub" id="profileSub">Войдите или создайте аккаунт</div>
+
+    <div class="form-box" style="margin-bottom:32px; position:relative;">
+      <button class="btn btn-outline" style="position:absolute; top:16px; right:16px; width:32px; height:32px; padding:0; border-radius:8px;" onclick="closeProfile()">×</button>
+      
+      <div class="profile-info">
+        <div class="profile-ava" id="profileAva">U</div>
+        <div class="meta">
+          <div class="n" id="profileName">Гость</div>
+          <div class="e" id="profileEmail">не авторизован</div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Логин</label>
+        <input id="inLogin" type="text" placeholder="Введите логин" autocomplete="off">
+      </div>
+      <div class="field">
+        <label>Пароль</label>
+        <input id="inPass" type="password" placeholder="Введите пароль">
+      </div>
+      <div class="field" id="emailField">
+        <label>Email</label>
+        <input id="inEmail" type="email" placeholder="you@mail.ru">
+      </div>
+
+      <button class="btn btn-accent" id="authBtn" onclick="authSubmit()">Зарегистрироваться</button>
+      <div style="text-align:center; margin-top:16px; font-size:14px;">
+        <span id="switchText" style="color:var(--text-muted);">Уже есть аккаунт?</span>
+        <a onclick="toggleMode()" id="switchMode" style="color:var(--accent); cursor:pointer; text-decoration:none;">Войти</a>
+      </div>
+      <div style="color:var(--danger); font-size:13px; text-align:center; margin-top:12px; min-height:16px;" id="authErr"></div>
+    </div>
+
+    <div class="history-box">
+      <div class="form-title">История операций</div>
+      <table class="history-table">
+        <thead><tr><th>Операция</th><th style="text-align:right;">Сумма</th></tr></thead>
+        <tbody id="historyList">
+          <tr><td colspan="2" style="color:var(--text-muted); text-align:center;">История пуста</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<div id="cookie-banner">
+  <p>Мы используем файлы cookie, чтобы вы оставались в системе и обеспечивали работу сайта.</p>
+  <button class="btn btn-accent" onclick="acceptCookies()">Принять</button>
+</div>
+
+<script>
+const PAYMENT_URL = "";
+const STORE = 'quincy_state_v2';
+
+let balance = 0;
+let selectedAmount = 99;
+let subscribed = false;
+let history = [];
+let currentDiscount = 0;
+let promoExpiresAt = 0;
+let account = null;
+let accountsDB = {};
+
+let mode = 'register';
+
+function save() {
+  localStorage.setItem(STORE, JSON.stringify({ 
+    balance, selectedAmount, subscribed, account, history, promoExpiresAt, currentDiscount, accountsDB 
+  }));
+}
+
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(STORE));
+    if (!s) return;
+    balance = s.balance || 0;
+    selectedAmount = s.selectedAmount || 99;
+    subscribed = s.subscribed === true;
+    account = s.account || null;
+    history = s.history || [];
+    promoExpiresAt = s.promoExpiresAt || 0;
+    currentDiscount = s.currentDiscount || 0;
+    accountsDB = s.accountsDB || {};
+    
+    if (promoExpiresAt && Date.now() > promoExpiresAt) {
+      currentDiscount = 0;
+      promoExpiresAt = 0;
+    }
+  } catch (e) {}
+}
+load();
+
+const hdrBalance = document.getElementById('hdrBalance');
+const buyBtn = document.getElementById('buyBtn');
+const downloadBtn = document.getElementById('downloadBtn');
+const statusDot = document.getElementById('statusDot');
+const statusText = document.getElementById('statusText');
+const luaVal = document.getElementById('luaVal');
+const newVersionBtn = document.getElementById('newVersionBtn');
+const lockNote = document.getElementById('lockNote');
+const luaPrice = document.getElementById('luaPrice');
+
+let audioCtx = null;
+function getCtx() {
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    audioCtx = new AC();
+  }
+  return audioCtx;
+}
+
+function playTick() {
+  /* звук тыканья отключён */
+}
+
+function playApplePaySound() {
+  try {
+    const ctx = getCtx();
+    const now = ctx.currentTime;
+    function tone(freq, start, dur, vol) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0, now + start);
+      gain.gain.linearRampToValueAtTime(vol, now + start + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + start + dur);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now + start);
+      osc.stop(now + start + dur);
+    }
+    tone(1320, 0, 0.12, 0.25);
+    tone(1760, 0.12, 0.18, 0.22);
+  } catch (e) {}
+}
+
+function showToast(text, isError = false) {
+  const container = document.getElementById('toast-container');
+  const toast = document.createElement('div');
+  toast.className = 'toast';
+  toast.textContent = text;
+  
+  if (isError) {
+    toast.style.borderColor = 'var(--danger)';
+    toast.style.boxShadow = '0 0 20px rgba(255,82,82,.4)';
+  }
+  
+  container.appendChild(toast);
+  void toast.offsetWidth;
+  toast.classList.add('show');
+  
+  setTimeout(() => {
+    toast.classList.remove('show');
+    setTimeout(() => toast.remove(), 300);
+  }, 2500);
+}
+
+function updateBalance() {
+  hdrBalance.textContent = balance;
+  const finalPrice = Math.floor(99 * (1 - currentDiscount / 100));
+  
+  if (currentDiscount > 0 && !subscribed) {
+    luaPrice.innerHTML = `<s style="color:var(--text-muted);">99 ₽</s> ${finalPrice} ₽`;
+  } else {
+    luaPrice.innerHTML = `99 ₽`;
+  }
+
+  buyBtn.disabled = balance < finalPrice || subscribed || !account;
+  buyBtn.textContent = !account ? 'Войдите в аккаунт' : (subscribed ? 'Уже приобретено' : `Купить за ${finalPrice} ₽`);
+  
+  downloadBtn.style.display = subscribed ? 'block' : 'none';
+  newVersionBtn.style.display = subscribed ? 'block' : 'none';
+  lockNote.style.display = 'block';
+}
+
+function updateStatus() {
+  if (subscribed) {
+    luaVal.textContent = 'Активен';
+    luaVal.style.color = 'var(--success)';
+    statusDot.classList.add('on');
+    statusText.textContent = 'Активен';
+  } else {
+    luaVal.textContent = 'Не приобретено';
+    luaVal.style.color = 'var(--danger)';
+    statusDot.classList.remove('on');
+    statusText.textContent = 'Не активен';
+  }
+}
+
+function renderHistory() {
+  const list = document.getElementById('historyList');
+  if (history.length === 0) {
+    list.innerHTML = '<tr><td colspan="2" style="color:var(--text-muted); text-align:center;">История пуста</td></tr>';
+    return;
+  }
+  list.innerHTML = history.map(h => `
+    <tr>
+      <td>${h.type}<br><span style="font-size:12px;color:var(--text-muted);">${h.date}</span></td>
+      <td class="amount ${h.amount > 0 ? 'plus' : 'minus'}">${h.amount > 0 ? '+' : ''}${h.amount} ₽</td>
+    </tr>
+  `).join('');
+}
+
+function addHistory(type, amount) {
+  const now = new Date();
+  const date = now.toLocaleDateString('ru-RU') + ' ' + now.toLocaleTimeString('ru-RU', {hour: '2-digit', minute:'2-digit'});
+  history.unshift({ type, amount, date });
+  if (history.length > 20) history.pop();
+  save();
+  renderHistory();
+}
+
+function renderAccount() {
+  if (account) {
+    document.getElementById('profileName').textContent = account.login;
+    document.getElementById('profileEmail').textContent = account.email || 'аккаунт создан';
+    document.getElementById('profileAva').textContent = account.login[0].toUpperCase();
+    avatarBtn.textContent = account.login[0].toUpperCase();
+    document.getElementById('profileSub').textContent = 'Управление аккаунтом';
+  } else {
+    document.getElementById('profileName').textContent = 'Гость';
+    document.getElementById('profileEmail').textContent = 'не авторизован';
+    document.getElementById('profileAva').textContent = 'U';
+    avatarBtn.textContent = 'U';
+    document.getElementById('profileSub').textContent = 'Войдите или создайте аккаунт';
+  }
+  updateBalance();
+}
+
+function renderAmounts() {
+  document.querySelectorAll('#amounts button').forEach(b => {
+    b.classList.toggle('sel', +b.dataset.v === selectedAmount);
+    b.onclick = () => {
+      selectedAmount = +b.dataset.v;
+      document.querySelectorAll('#amounts button').forEach(x => x.classList.remove('sel'));
+      b.classList.add('sel');
+      save();
+    };
+  });
+}
+
+function topUp() {
+  if (!account) { showToast('Сначала войдите или зарегистрируйтесь!', true); return; }
+  if (PAYMENT_URL) {
+    window.open(PAYMENT_URL, '_blank');
+  } else {
+    balance += selectedAmount;
+    updateBalance();
+    playApplePaySound();
+    addHistory('Пополнение баланса', selectedAmount);
+    save();
+    showToast('Баланс успешно пополнен');
+  }
+}
+
+function applyPromo() {
+  if (!account) { showToast('Сначала войдите в аккаунт!', true); return; }
+  const inp = document.getElementById('promoInput');
+  const code = inp.value.trim().toUpperCase();
+  if (!code) return;
+
+  let discount = 0;
+  if (code === 'QUINCY10') discount = 10;
+  else if (code === 'BOOST') discount = 25;
+
+  if (discount > 0) {
+    currentDiscount = discount;
+    promoExpiresAt = Date.now() + 24 * 60 * 60 * 1000;
+    playApplePaySound();
+    inp.value = '';
+    inp.placeholder = `Скидка ${discount}% активирована`;
+    setTimeout(() => inp.placeholder = 'Введите код...', 3000);
+    updateBalance();
+    save();
+    showToast(`Промокод применен: скидка ${discount}%`);
+  } else {
+    inp.style.borderColor = 'var(--danger)';
+    inp.value = '';
+    inp.placeholder = 'Неверный промокод';
+    setTimeout(() => { inp.style.borderColor = ''; inp.placeholder = 'Введите код...'; }, 2000);
+    showToast('Неверный промокод', true);
+  }
+}
+
+function buyItem() {
+  if (!account) return;
+  const finalPrice = Math.floor(99 * (1 - currentDiscount / 100));
+  if (balance < finalPrice || subscribed) return;
+  
+  balance -= finalPrice;
+  subscribed = true;
+  currentDiscount = 0;
+  promoExpiresAt = 0;
+  
+  updateBalance();
+  updateStatus();
+  playApplePaySound();
+  addHistory(`Покупка quincy.lua ${finalPrice < 99 ? '(со скидкой)' : ''}`, -finalPrice);
+  save();
+  showToast('Успешно куплено!');
+}
+
+function openProfile() {
+  playTick();
+  renderAccount();
+  renderHistory();
+  show('profile');
+}
+function closeProfile() {
+  playTick();
+  show('dashboard');
+}
+
+function toggleMode() {
+  playTick();
+  mode = mode === 'register' ? 'login' : 'register';
+  document.getElementById('emailField').style.display = mode === 'register' ? 'block' : 'none';
+  document.getElementById('authBtn').textContent = mode === 'register' ? 'Зарегистрироваться' : 'Войти';
+  document.getElementById('switchText').textContent = mode === 'register' ? 'Уже есть аккаунт?' : 'Нет аккаунта?';
+  document.getElementById('switchMode').textContent = mode === 'register' ? 'Войти' : 'Зарегистрироваться';
+  document.getElementById('authErr').textContent = '';
+}
+
+function authSubmit() {
+  const login = document.getElementById('inLogin').value.trim();
+  const pass = document.getElementById('inPass').value;
+  const email = document.getElementById('inEmail').value.trim();
+  const err = document.getElementById('authErr');
+
+  if (login.length < 3) { err.textContent = 'Логин минимум 3 символа'; return; }
+  if (pass.length < 4) { err.textContent = 'Пароль минимум 4 символа'; return; }
+  
+  if (mode === 'register') {
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { err.textContent = 'Введи корректный email'; return; }
+    if (accountsDB[login]) { err.textContent = 'Этот логин уже занят'; return; }
+    
+    accountsDB[login] = { pass, email };
+    account = { login, email };
+    
+    balance = 0;
+    subscribed = false;
+    history = [];
+    currentDiscount = 0;
+    promoExpiresAt = 0;
+    
+    err.textContent = '';
+    renderAccount();
+    renderHistory();
+    updateStatus();
+    save();
+    document.getElementById('authBtn').textContent = 'Сохранено';
+    playApplePaySound();
+    setTimeout(() => document.getElementById('authBtn').textContent = 'Зарегистрироваться', 2000);
+    showToast('Аккаунт создан');
+    
+  } else {
+    if (!accountsDB[login] || accountsDB[login].pass !== pass) {
+      err.textContent = 'Неверный логин или пароль';
+      return;
+    }
+    
+    account = { login, email: accountsDB[login].email };
+    
+    balance = 0;
+    subscribed = false;
+    history = [];
+    currentDiscount = 0;
+    promoExpiresAt = 0;
+    
+    err.textContent = '';
+    renderAccount();
+    renderHistory();
+    updateStatus();
+    save();
+    document.getElementById('authBtn').textContent = 'Вы вошли';
+    playApplePaySound();
+    showToast('Успешный вход');
+  }
+}
+
+function show(pane) {
+  document.querySelectorAll('aside .item').forEach(x =>
+    x.classList.toggle('active', x.dataset.pane === pane));
+  document.querySelectorAll('.pane').forEach(x =>
+    x.classList.toggle('active', x.id === pane));
+}
+document.querySelectorAll('aside .item').forEach(it => {
+  it.onclick = () => { playTick(); show(it.dataset.pane); };
+});
+
+let targetDate = localStorage.getItem('quincy_target');
+if (!targetDate) {
+  targetDate = Date.now() + 2 * 24 * 60 * 60 * 1000;
+  localStorage.setItem('quincy_target', targetDate);
+}
+
+function updateTimer() {
+  const now = Date.now();
+  const diff = targetDate - now;
+  
+  if (diff <= 0) {
+    document.getElementById('timer').innerHTML = '<div style="color:var(--success);font-weight:600;font-size:16px;">Обновление вышло</div>';
+    return;
+  }
+  
+  const d = Math.floor(diff / (1000 * 60 * 60 * 24));
+  const h = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+  const m = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+  const s = Math.floor((diff % (1000 * 60)) / 1000);
+  
+  document.getElementById('t-days').textContent = String(d).padStart(2, '0');
+  document.getElementById('t-hours').textContent = String(h).padStart(2, '0');
+  document.getElementById('t-mins').textContent = String(m).padStart(2, '0');
+  document.getElementById('t-secs').textContent = String(s).padStart(2, '0');
+}
+setInterval(updateTimer, 1000);
+updateTimer();
+
+renderAmounts();
+renderAccount();
+updateStatus();
+
+/* === ЛОГИКА ИИ-ПОДДЕРЖКИ === */
+const TG_USERNAME = "Sakuraseff";
+
+function handleChatEnter(e) {
+  if (e.key === 'Enter') sendChatMessage();
+}
+
+function addMsg(text, sender) {
+  const box = document.getElementById('chatMessages');
+  const msgDiv = document.createElement('div');
+  msgDiv.className = `msg ${sender}`;
+  msgDiv.innerHTML = `
+    <div class="msg-ava">${sender === 'bot' ? 'Q' : 'U'}</div>
+    <div class="msg-text">${text}</div>
+  `;
+  box.appendChild(msgDiv);
+  box.scrollTop = box.scrollHeight;
+}
+
+function showTyping() {
+  const box = document.getElementById('chatMessages');
+  const div = document.createElement('div');
+  div.className = 'msg bot';
+  div.id = 'typingIndicator';
+  div.innerHTML = `
+    <div class="msg-ava">Q</div>
+    <div class="msg-text">
+      <div class="typing-dots">
+        <span></span><span></span><span></span>
+      </div>
+    </div>
+  `;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+function hideTyping() {
+  const el = document.getElementById('typingIndicator');
+  if (el) el.remove();
+}
+
+function sendChatMessage() {
+  const input = document.getElementById('chatInput');
+  const text = input.value.trim();
+  if (!text) return;
+  
+  addMsg(text, 'user');
+  input.value = '';
+  
+  showTyping();
+  
+  setTimeout(() => {
+    hideTyping();
+    const replyData = getBotResponse(text.toLowerCase());
+    
+    let finalHtml = replyData.text;
+    if (replyData.isFallback) {
+      finalHtml += `<br><br><b>Мой юз: @${TG_USERNAME}</b><br>Пишите менеджеру: @${TG_USERNAME}`;
+    }
+    
+    addMsg(finalHtml, 'bot');
+  }, 1200); 
+}
+
+function getBotResponse(text) {
+  if (text.match(/(привет|здравствуй|хай|ку)/)) {
+    return { text: "Здравствуйте. Я могу помочь с вопросами о покупке, оплате или работе скрипта." };
+  }
+  if (text.match(/(купить|покупка|заказать|приобрести)/)) {
+    return { text: "Для покупки перейдите во вкладку <b>«Покупка»</b>. Сначала пополните баланс во вкладке <b>«Оплатить»</b> (или активируйте промокод), затем нажмите кнопку «Купить»." };
+  }
+  if (text.match(/(скачать|ссылка|файл|загруз)/)) {
+    return { text: "Выдача lua временно приостановлена. Как только файл снова станет доступен, кнопка скачивания появится в разделе <b>«Покупка»</b>." };
+  }
+  if (text.match(/(промокод|скидка|акция|купон)/)) {
+    return { text: "У нас есть два промокода:<br>• <code>QUINCY10</code> — скидка 10%<br>• <code>BOOST</code> — скидка 25%<br>Введите их во вкладке <b>«Оплатить»</b>. Скидка действует 24 часа." };
+  }
+  if (text.match(/(обнов|версия|когда|апдейт)/)) {
+    return { text: "Таймер до следующего обновления (v1.5) можно посмотреть во вкладке <b>«Информация»</b>. Если у вас куплен доступ, вы получите новую версию бесплатно." };
+  }
+  if (text.match(/(баланс|пополнить|деньги|рубл|оплат)/)) {
+    return { text: "Баланс пополняется во вкладке <b>«Оплатить»</b>. Выберите сумму и нажмите «Пополнить»." };
+  }
+  if (text.match(/(аккаунт|регистрац|войти|логин)/)) {
+    return { text: "Аккаунт создается в личном профиле (нажмите на аватарку в правом верхнем углу). Регистрация нужна, чтобы ваши покупки сохранялись." };
+  }
+  if (text.match(/(чит|работает|бан|античит|vac)/)) {
+    return { text: "Скрипт разработан для CS:GO и имеет встроенный обход VAC. Используйте его на свой страх и риск." };
+  }
+  
+  return { 
+    text: "Я пока не знаю ответа на этот вопрос. Возможно, мой создатель сможет помочь вам лично.", 
+    isFallback: true 
+  };
+}
+/* === КОНЕЦ ЛОГИКИ ИИ === */
+
+/* === ВЫДАЧА ФАЙЛА ВРЕМЕННО ОТКЛЮЧЕНА === */
+function handleDownload(e) {
+  if (e) e.preventDefault();
+  showToast('Скачивание lua временно недоступно', true);
+}
+/* ==================================== */
+
+/* === ФОН С ЧАСТИЦАМИ === */
+const bgCanvas = document.getElementById('bg-canvas');
+const bgCtx = bgCanvas.getContext('2d');
+let bgW, bgH, particles = [];
+function resizeBg() { bgW = bgCanvas.width = innerWidth; bgH = bgCanvas.height = innerHeight; }
+addEventListener('resize', resizeBg); resizeBg();
+
+for (let i = 0; i < 60; i++) {
+  particles.push({
+    x: Math.random() * bgW,
+    y: Math.random() * bgH,
+    r: Math.random() * 2 + 0.5,
+    vx: (Math.random() - 0.5) * 0.5,
+    vy: (Math.random() - 0.5) * 0.5,
+    alpha: Math.random() * 0.5 + 0.1
+  });
+}
+
+function drawBg() {
+  bgCtx.clearRect(0, 0, bgW, bgH);
+  for (const p of particles) {
+    bgCtx.beginPath();
+    bgCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    bgCtx.fillStyle = `rgba(0, 229, 255, ${p.alpha})`;
+    bgCtx.fill();
+
+    bgCtx.shadowBlur = 10;
+    bgCtx.shadowColor = 'rgba(0, 229, 255, 0.8)';
+    bgCtx.fill();
+    bgCtx.shadowBlur = 0;
+
+    p.x += p.vx;
+    p.y += p.vy;
+
+    if (p.x < 0 || p.x > bgW) p.vx *= -1;
+    if (p.y < 0 || p.y > bgH) p.vy *= -1;
+  }
+  requestAnimationFrame(drawBg);
+}
+drawBg();
+
+/* === СНЕГ === */
+const c = document.getElementById('snow');
+const ctx = c.getContext('2d');
+let W, H, flakes = [];
+function resize() { W = c.width = innerWidth; H = c.height = innerHeight; }
+addEventListener('resize', resize); resize();
+for (let i = 0; i < 80; i++) {
+  flakes.push({
+    x: Math.random() * W, y: Math.random() * H,
+    r: Math.random() * 1.5 + 0.3,
+    vy: Math.random() * 0.8 + 0.3,
+    vx: Math.random() * 0.4 - 0.2,
+    a: Math.random() * 0.5 + 0.1
+  });
+}
+function drawSnow() {
+  ctx.clearRect(0, 0, W, H);
+  for (const f of flakes) {
+    ctx.beginPath();
+    ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,255,255,' + f.a + ')';
+    ctx.fill();
+    f.y += f.vy; f.x += f.vx;
+    if (f.y > H) { f.y = -4; f.x = Math.random() * W; }
+    if (f.x > W) f.x = 0;
+    if (f.x < 0) f.x = W;
+  }
+  requestAnimationFrame(drawSnow);
+}
+drawSnow();
+
+/* === ПЕРЕКЛЮЧЕНИЕ ФОТО ВО ВКЛАДКЕ "МЕДИА" === */
+
+let __centerIdx = 0;
+/* === СКАЧИВАНИЕ ЛОАДЕРА (вкладка Бесплатно) === */
+const __LOADER_B64 = "TVqQAAMAAAAEAAAA//8AALgAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAAA4fug4AtAnNIbgBTM0hVGhpcyBwcm9ncmFtIGNhbm5vdCBiZSBydW4gaW4gRE9TIG1vZGUuDQ0KJAAAAAAAAABQRQAATAEDAD3MCmsAAAAAAAAAAOAAAgELAQsAAE4AAAAIAAAAAAAALm0AAAAgAAAAgAAAAABAAAAgAAAAAgAABAAAAAAAAAAEAAAAAAAAAADAAAAAAgAAAAAAAAIAQIUAABAAABAAAAAAEAAAEAAAAAAAABAAAAAAAAAAAAAAANRsAABXAAAAAIAAAPAEAAAAAAAAAAAAAAAAAAAAAAAAAKAAAAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAACAAAAAAAAAAAAAAACCAAAEgAAAAAAAAAAAAAAC50ZXh0AAAANE0AAAAgAAAATgAAAAIAAAAAAAAAAAAAAAAAACAAAGAucnNyYwAAAPAEAAAAgAAAAAYAAABQAAAAAAAAAAAAAAAAAABAAABALnJlbG9jAAAMAAAAAKAAAAACAAAAVgAAAAAAAAAAAAAAAAAAQAAAQgAAAAAAAAAAAAAAAAAAAAAQbQAAAAAAAEgAAAACAAUALEEAAKgrAAADAAAAIgAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJYCJXscAAAEF1h9HAAABAJ7GQAABCwIAnsaAAAELAYCKAYAAAoqWgJ7HwAABCwNAhZ9HwAABAIoBgAACioAAAAbMAUAogIAAAEAABEUDBQNAh8MHwwfDCgHAAAKfQoAAAQCHxQfFB8UKAcAAAp9CwAABAIfCh8KHwooBwAACn0MAAAEAh83IP8AAAAg/wAAACD/AAAAKAgAAAp9DQAABAIg6wAAACDrAAAAIOsAAAAoBwAACn0OAAAEAh8eIP8AAAAg/wAAACD/AAAAKAgAAAp9DwAABAIg9QAAACD1AAAAIPUAAAAoBwAACn0QAAAEAiC0AAAAILQAAAAgtAAAACgHAAAKfREAAAQCH3gfeB94KAcAAAp9EgAABAIg3AAAACDcAAAAINwAAAAoBwAACn0TAAAEAiD/AAAAH24fbigHAAAKfRQAAAQCcgEAAHB9FQAABAJyIQAAcH0WAAAEAiCsAAAAIMIAAAAg3AAAACgHAAAKfRcAAAQCKAkAAAoCKAoAAApvCwAACn0gAAAEAgJ7IAAABHJNAABwKAwAAAp9IQAABAICeyAAAARyaQAAcCgMAAAKfSIAAAQCAnsgAAAEcpMAAHAoDAAACn0jAAAEAnKtAABwbw0AAAoCFigOAAAKAhcoDwAACgIgXAMAACAIAgAAcxAAAAooEQAACgICewoAAARvEgAACgIXbxMAAAoCIBIgAgAXKBQAAAoCeyAAAARywwAAcCgMAAAKCgYoFQAACiwfBigWAAAKCwIHcxcAAAp9JQAABN4KBywGB28YAAAK3N4KJgIUfSUAAATeAAJzGQAACn0kAAAEAnskAAAEHyhvGgAACgJ7JAAABAgtDQL+BiMAAAZzGwAACgwIbxwAAAoCeyQAAARvHQAACgIC/gYNAAAGcx4AAAooHwAACgIC/gYOAAAGcx4AAAooIAAACgIJLQ0C/gYkAAAGcx4AAAoNCSghAAAKAgL+Bg8AAAZzHgAACigiAAAKKgAAARwAAAIA8QEO/wEKAAAAAAAA0QE6CwIKHwAAARMwBACAAAAAAgAAEQRvIwAACiAAABAALgEqAigQAAAGCgIoEQAABgsSAARvJAAACiglAAAKLQ8SAQRvJAAACiglAAAKLAEqAnwdAAAEBG8kAAAKKCUAAAosDgIXfR8AAAQCKAYAAAoqBG8mAAAKHywwGSgKAAAGJgIoJwAACiChAAAAGBYoCwAABiYqEzACADMAAAADAAARAnwdAAAEBG8kAAAKKCUAAAoKBgJ7HgAABC4NAgZ9HgAABAIoBgAACgJ7HwAABCwCBiYqABMwAgBkAAAAAgAAEQIoEAAABgoSAARvJAAACiglAAAKLAcCKCgAAAoqAigRAAAGCxIBBG8kAAAKKCUAAAosCAIXKCkAAAoqAnwdAAAEBG8kAAAKKCUAAAosFQJ7GgAABC0NAhZ9HwAABAIoGwAABipWAigqAAAKHypZHwwfHB8ccysAAAoqVgIoKgAACh9MWR8MHxwfHHMrAAAKKhswCAD9CAAABAAAEQNvLAAACgoGGm8tAAAKBh1vLgAACgYbby8AAAoGAnsKAAAEbzAAAAog5gAAAAsWFgIoKgAACgIoMQAACnMrAAAKJhICFhYHAigxAAAKKCsAAAoSAwcWAigqAAAKB1kCKDEAAAooKwAACgkfEB8QHxAoBwAACh8YHxgfGCgHAAAKF3MyAAAKEwQGEQQJbzMAAAreDBEELAcRBG8YAAAK3HM0AAAKEwURBRIDKDUAAAoSAyg2AAAKGFtYIAQBAABZEgMoNwAAChIDKDgAAAoYW1ggtAAAAFkgCAIAACBoAQAAbzkAAAoRBXM6AAAKEwYRBh8cAnsOAAAEKDsAAApvPAAAChEGF40CAAABEzARMBaPAgAAARYCew4AAAQoOwAACoECAAABETBvPQAACgYRBhEFbz4AAAreDBEGLAcRBm8YAAAK3N4MEQUsBxEFbxgAAArcCB8KHwofCigHAAAKHw4fDh8OKAcAAAoXczIAAAoTBwYRBwhvMwAACt4MEQcsBxEHbxgAAArcAnsNAAAEIgAAgD9zPwAAChMIBhEIEgIoQAAAChdZFhICKEAAAAoXWQIoMQAACm9BAAAK3gwRCCwHEQhvGAAACtwCeyUAAAQ5pQAAAB9gEwkfYBMKEgsSAig1AAAKEgIoNgAAChEJWRhbWB8YEQkRCigrAAAKBgJ7JQAABBELb0IAAApy7QAAcCIAADBBF3NDAAAKEwwCexAAAARzRAAAChMNBnKtAABwEQwRDRICKDUAAAprIgAA+EISAig2AAAKayIAAMBBc0UAAAooFgAABm9GAAAK3gwRDSwHEQ1vGAAACtzeehEMLAcRDG8YAAAK3HLtAABwIgAAwEEXc0MAAAoTDgJ7EAAABHNEAAAKEw8Gcq0AAHARDhEPEgIoNQAACmsiAAAgQhICKDYAAAprIgAAIEJzRQAACigWAAAGb0YAAAreDBEPLAcRD28YAAAK3N4MEQ4sBxEObxgAAArcIKAAAAATEAIGCBEQchEBAHAXKBMAAAYSERICKDUAAAoCKDEAAAofWFkSAig2AAAKH1goKwAACh8yIP8AAAAg/wAAACD/AAAAKAgAAAoiAACAP3M/AAAKExIGERISESg1AAAKHxBYEhEoNwAAChIRKEAAAAofEFkSESg3AAAKb0EAAAreDBESLAcREm8YAAAK3BITEgIoNQAACh8SWBIRKDcAAAofFVgfLh8uKCsAAAofHB8cHxwoBwAACnNEAAAKExQGERQRE29HAAAK3gwRFCwHERRvGAAACtwfUCD/AAAAIP8AAAAg/wAAACgIAAAKIgAAgD9zPwAAChMVBhEVERNvSAAACt4MERUsBxEVbxgAAArcciUBAHAiAABgQRdzQwAAChMWAnsRAAAEc0QAAAoTFwZyNwEAcBEWERcREyhJAAAKKBYAAAZvRgAACt4MERcsBxEXbxgAAArc3gwRFiwHERZvGAAACtxy7QAAcCIAACBBF3NDAAAKExgCexAAAARzRAAAChMZBnKtAABwERgRGRITKEAAAAofClhrEhEoNwAACh8YWGsiAAACQyIAAKBBc0UAAApvSgAACt4MERksBxEZbxgAAArc3gwRGCwHERhvGAAACtxyJQEAcCIAAABBFnNDAAAKExoCexIAAARzRAAAChMbBgJ7GwAABC0HcjsBAHArBXJHAQBwERoRGxITKEAAAAofClhrEhEoNwAACh8sWGsiAAACQyIAAIBBc0UAAApvSgAACt4MERssBxEbbxgAAArc3gwRGiwHERpvGAAACtwCBgIoEQAABhYoFAAABgIGAigQAAAGFygUAAAGAnsVAAAEExxyJQEAcCIAAChBFnNDAAAKEx0CexcAAARzRAAAChMeBhEcER0RHhIDKDUAAAprEgMoNwAAChIDKDgAAAoYW1gfWllrEgMoNgAACmsiAADAQXNFAAAKKBYAAAZvRgAACt4MER4sBxEebxgAAArc3gwRHSwHER1vGAAACtxyJQEAcCIAABBBFnNDAAAKEx8CexIAAARzRAAAChMgBgJ7FgAABBEfESASAyg1AAAKHyhYaxIDKDcAAAoSAyg4AAAKGFtYH0BZaxIDKDYAAAofUFlrIgAAsEFzRQAACigWAAAGb0YAAAreDBEgLAcRIG8YAAAK3N4MER8sBxEfbxgAAArcIKoAAAATIR8qEyICEgMoNQAAChIDKDYAAAoRIVkYW1gSAyg3AAAKEgMoOAAAChhbWB8KWREhESJzKwAACn0dAAAEAgYCex0AAAQoFQAABhIjEgMoNQAAChIDKDYAAAogGAEAAFkYW1gCfB0AAAQoSwAACh8kWCAYAQAAGygrAAAKHx4fHh8mKAcAAApzRAAAChMkBhEkESMYKBcAAAbeDBEkLAcRJG8YAAAK3AJ7GQAABDmKAAAAHBIjKDYAAAprIgAAAAAiAACAPwJ7GAAABChMAAAKKE0AAApaaShOAAAKEyUSJhIjKDUAAAoSIyg3AAAKESUSIyg4AAAKKCsAAAoRIwJ7DgAABCCMAAAAIIwAAAAgjAAAACgHAAAKFnMyAAAKEycGEScRJhgoFwAABt2XAAAAEScsBxEnbxgAAArcHzITKBIjKDUAAAoSIyg2AAAKEShZbCMAAAAAAADgPyMAAAAAAADgPwJ7HAAABGwjexSuR+F6tD9aKE8AAApaWFppWBMpEioRKRIjKDcAAAoRKBIjKDgAAAooKwAACh88AnsOAAAEKDsAAApzRAAAChMrBhErESoYKBcAAAbeDBErLAcRK28YAAAK3HIlAQBwIgAAAEEWc0MAAAoTLB9GH1ofbigHAAAKc0QAAAoTLQZyVQEAcBEsES0SAyg1AAAKawIoMQAACh8cWWsSAyg2AAAKHxBZayIAAJBBc0UAAApzUAAAChMuES4Yb1EAAAoRLhdvUgAAChEub0YAAAreDBEtLAcRLW8YAAAK3N4MESwsBxEsbxgAAArcHzcfNx83KAcAAAoiAACAP3M/AAAKEy8GES8WFgIoKgAAChdZAigxAAAKF1lvUwAACt4MES8sBxEvbxgAAArcKgAAAEGkAgACAAAAiAAAAAsAAACTAAAADAAAAAAAAAACAAAA7gAAAEoAAAA4AQAADAAAAAAAAAACAAAApgAAAKAAAABGAQAADAAAAAAAAAACAAAAcQEAAAsAAAB8AQAADAAAAAAAAAACAAAAmgEAACMAAAC9AQAADAAAAAAAAAACAAAAKgIAADUAAABfAgAADAAAAAAAAAACAAAAHQIAAFAAAABtAgAADAAAAAAAAAACAAAAmAIAADUAAADNAgAADAAAAAAAAAACAAAAiwIAAFAAAADbAgAADAAAAAAAAAACAAAAQAMAACwAAABsAwAADAAAAAAAAAACAAAAqQMAAAwAAAC1AwAADAAAAAAAAAACAAAA4wMAAAwAAADvAwAADAAAAAAAAAACAAAAGgQAAB0AAAA3BAAADAAAAAAAAAACAAAADQQAADgAAABFBAAADAAAAAAAAAACAAAAcAQAADYAAACmBAAADAAAAAAAAAACAAAAYwQAAFEAAAC0BAAADAAAAAAAAAACAAAA3wQAAEUAAAAkBQAADAAAAAAAAAACAAAA0gQAAGAAAAAyBQAADAAAAAAAAAACAAAAgQUAAEIAAADDBQAADAAAAAAAAAACAAAAdAUAAF0AAADRBQAADAAAAAAAAAACAAAA/AUAAEwAAABIBgAADAAAAAAAAAACAAAA7wUAAGcAAABWBgAADAAAAAAAAAACAAAA9QYAAA0AAAACBwAADAAAAAAAAAACAAAAhwcAABAAAACXBwAADAAAAAAAAAACAAAAFQgAAA0AAAAiCAAADAAAAAAAAAACAAAAUggAAFEAAACjCAAADAAAAAAAAAACAAAAQAgAAHEAAACxCAAADAAAAAAAAAACAAAA1AgAABwAAADwCAAADAAAAAAAAAAbMAgAwQEAAAUAABESAA8CKDUAAAofEFgFDwIoNgAACh8gWR8oKCsAAAoOBSxVHx4Cew4AAAQoOwAACnNEAAAKCwMHBhwoFwAABt4KBywGB28YAAAK3B9LAnsOAAAEKDsAAAoiAACAP3M/AAAKDAMIBhwoGAAABt4KCCwGCG8YAAAK3BIDEgAoNQAACh8MWBIAKDcAAAofClgfFB8UKCsAAAoOBS0NH24fbh9uKAcAAAorBgJ7DgAABHNEAAAKEwQDEQQJb0cAAAreDBEELAcRBG8YAAAK3HIlAQBwIgAA8EAXc0MAAAoTBR8PHw8fDygHAAAKc0QAAAoTBgMOBBYXb1QAAAoRBREGCShJAAAKKBYAAAZvRgAACt4MEQYsBxEGbxgAAArc3gwRBSwHEQVvGAAACtxy7QAAcCIAACBBF3NDAAAKEwcOBS0IAnsRAAAEKwYCexAAAARzRAAAChMIAw4EEQcRCBIAKDUAAAofKlhrEgAoNwAACmsSACg2AAAKHzJZaxIAKDgAAAprc0UAAApzUAAAChMJEQkWb1EAAAoRCRdvUgAAChEJb0YAAAreDBEILAcRCG8YAAAK3N4MEQcsBxEHbxgAAArcKgAAAAFYAAACADUAC0AACgAAAAACAGIAC20ACgAAAAACALQAC78ADAAAAAACAO8AIA8BDAAAAAACAN0AQB0BDAAAAAACAFQBUqYBDAAAAAACADsBebQBDAAAAAAbMAgAHQEAAAYAABEFLRYfFB94IJ4AAAAgxAAAACgIAAAKJisRHyMg/wAAAB9fH3MoCAAACiYfGSD/AAAAIP8AAAAg/wAAACgIAAAKc0QAAAoKAwYEGigXAAAG3goGLAYGbxgAAArcILQAAAAgtAAAACC0AAAAKAcAAAoizczMP3M/AAAKCwUsWAMHDwIoNQAACh5YDwIoNwAACh5YDwIoQAAACh5ZDwIoSwAACh5Zb0EAAAoDBw8CKEAAAAoeWQ8CKDcAAAoeWA8CKDUAAAoeWA8CKEsAAAoeWW9BAAAKKzsDBw8CKDUAAAoeWA8CKDcAAAoPAig4AAAKGFtYDwIoQAAACh5ZDwIoNwAACg8CKDgAAAoYW1hvQQAACt4KBywGB28YAAAK3CoAAAABHAAAAgBGAAtRAAoAAAAAAgB6AJgSAQoAAAAAGzAHAOMBAAAHAAARHzcfNx83KAcAAAoKHyYfJh8mKAcAAAoLAnsaAAAELBofIx8jHyMoBwAACgofHB8cHxwoBwAACgsrQgJ7HwAABCwaH0YfRh9GKAcAAAoKHzIfMh8yKAcAAAoLKyACex4AAAQsGB9LH0sfSygHAAAKCh83HzcfNygHAAAKCwJ7GgAABDqeAAAABBwoGQAABgwaDSt/EgQPAig1AAAKCRhaWQ8CKDcAAAoJGFpZDwIoNgAACgkaWlgPAig4AAAKCRpaWCgrAAAKEQQeKBkAAAYTBR4Cew4AAAQoOwAACiIAAABAcz8AAAoTBgMRBhEFb1UAAAreDBEGLAcRBm8YAAAK3N4MEQUsBxEFbxgAAArcCRdZDQkXPHr////eCggsBghvGAAACtwEBgcXczIAAAoTBwMRBwQcKBcAAAbeDBEHLAcRB28YAAAK3AJ7GgAABC0WAnsbAAAELQdygwEAcCsMcpEBAHArBXKfAQBwEwhy7QAAcCIAAEBBF3NDAAAKEwkCexoAAAQtCAJ7EAAABCsZILQAAAAg0gAAACDSAAAAINIAAAAoCAAACnNEAAAKEwoDEQgRCREKBChJAAAKKBYAAAZvRgAACt4MEQosBxEKbxgAAArc3gwRCSwHEQlvGAAACtwqAAFMAAACAOgADPQADAAAAAACANAAMgIBDAAAAAACAI8AjBsBCgAAAAACADABDDwBDAAAAAACAK8BGcgBDAAAAAACAH8BV9YBDAAAAAATMAIAFgAAAAgAABFzUAAACgoGF29RAAAKBhdvUgAACgYqAAAbMAMAHQAAAAkAABEEBSgZAAAGCgIDBm8+AAAK3goGLAYGbxgAAArcKgAAAAEQAAACAAgAChIACgAAAAAbMAMAHQAAAAkAABEEBSgZAAAGCgIDBm9VAAAK3goGLAYGbxgAAArcKgAAAAEQAAACAAgAChIACgAAAAATMAcAmgAAAAoAABEDGFoKczQAAAoLBw8AKDUAAAoPACg3AAAKBgYiAAA0QyIAALRCb1YAAAoHDwAoQAAACgZZDwAoNwAACgYGIgAAh0MiAAC0Qm9WAAAKBw8AKEAAAAoGWQ8AKEsAAAoGWQYGIgAAAAAiAAC0Qm9WAAAKBw8AKDUAAAoPAChLAAAKBlkGBiIAALRCIgAAtEJvVgAACgdvVwAACgcqHgIoWAAACiqqAnsmAAAEAnsnAAAEAnsoAAAEAnspAAAEAnsqAAAEAnsrAAAEKBoAAAYqAAAAEzADAJgAAAALAAARFApzJQAABgsHA30nAAAEBwR9KAAABAcFfSkAAAQHDgR9KgAABAcOBX0rAAAEBwJ9JgAABAIoWQAACiwZAgYtDQf+BiYAAAZzWgAACgoGKFsAAAomKgIHeycAAAR9FQAABAIHeygAAAR9FgAABAIHeykAAAR9FwAABAIHeyoAAAR9GQAABAIHeysAAAR9GAAABAIoBgAACioTMAYAUwAAAAwAABECexoAAAQsASoCF30aAAAEAhZ9GwAABAJytQEAcHLPAQBwAnsRAAAEFyLNzEw9KBoAAAYC/gYcAAAGc1wAAApzXQAACgoGF29eAAAKBm9fAAAKKgAbMAYASgEAAA0AABECAnsiAAAEcgMCAHByaQAAcCgeAAAGAgJ7IQAABHKuAgBwck0AAHAoHgAABgICeyMAAARySwMAcHKTAABwKB4AAAYCAnshAAAEKB0AAAYCeyIAAAQoYAAACihhAAAKjmkW/gIKBi1BAnsiAAAEKBUAAAosNAJ7IgAABHNiAAAKCwcCeyAAAARvYwAACgcWb2QAAAoHF29lAAAKBxdvZgAACgcoZwAACibeFwwCcuYDAHAIb2gAAAooIAAABt2IAAAAAnshAAAEKBUAAAotEgJyFAQAcHIsBABwKCAAAAbeaQJyjAQAcHK2BABwAnsRAAAEFyIzM7M+KBoAAAYrK3IeBQBwKGEAAAoNCY5pFjEQAgkWmm9pAAAKKB8AAAbeKiDcBQAAKGoAAAoCexsAAAQszd4WEwQCcigFAHARBG9oAAAKKCAAAAbeACoAAEE0AAAAAAAATgAAAFwAAACqAAAAFwAAADcAAAEAAAAAAAAAADMBAAAzAQAAFgAAADcAAAEbMAUAoAAAAA4AABEDKBUAAAotBd2SAAAAAyhrAAAKCihsAAAKcjQFAHBvbQAACgsobAAACnJKBQBwb20AAAoMFg0WEwQrShcTBRYTBisYBhEEEQZYkQcRBpEuBRYTBSsNEQYXWBMGEQYHjmky4REFLBkIFgYRBAiOaShuAAAKFw0RBAeOaRdZWBMEEQQXWBMEEQQGjmkHjmlZMasJLAcDBihvAAAK3gMm3gAqARAAAAAAAACcnAADHwAAAR4CKFgAAAoqHgIoWAAACioTMAcAmQAAAA8AABEEb3AAAAoKBgJ7LwAABDuFAAAAAgZ9LwAABAJ7LgAABHssAAAEcmAFAHACey4AAAR7LQAABHJ6BQBwKHEAAAoajR8AAAELBxYGjD4AAAGiBxdyggUAcKIHGARvcgAACiAABAAAaluMPwAAAaIHGXKMBQBwogcocwAACgJ7LgAABHssAAAEew4AAAQXBmsiAADIQlsoGgAABipmAgRvdAAACn0wAAAEAnsxAAAEb3UAAAomKgAbMAYAgQEAABAAABFzJwAABg0JBX0tAAAECQJ9LAAABAMoFQAACiwBKgQodgAACiwBKgJyYAUAcAl7LQAABHJ6BQBwKHEAAApylgUAcAJ7DgAABBcizczMPSgaAAAGc3cAAAoKcygAAAYLBwl9LgAABAYUb3gAAAoHFX0vAAAEBgf+BikAAAZzeQAACm96AAAKBxR9MAAABAcWc3sAAAp9MQAABAYH/gYqAAAGc3wAAApvfQAACgYEc34AAAoDcsQFAHAofwAACm+AAAAKB3sxAAAEb4EAAAomB3swAAAELAcHezAAAAR6AygVAAAKLAYDKIIAAAoDcsQFAHAofwAACgMogwAACt4KBiwGBm8YAAAK3AJyzgUAcAl7LQAABCh/AAAKcrUBAHACexMAAAQXIgAAgD8oGgAABiAsAQAAKGoAAAreRgwDcsQFAHAofwAACigVAAAKLBADcsQFAHAofwAACiiCAAAK3gMm3gACcuYFAHAJey0AAAQofwAACghvaAAACiggAAAG/hoqAAAAQUwAAAIAAABYAAAApQAAAP0AAAAKAAAAAAAAAAAAAAA7AQAAJAAAAF8BAAADAAAAHwAAAQAAAAAmAAAAFAEAADoBAABGAAAANwAAARswBwArAgAAEQAAEQJyCgYAcHIkBgBwA4w+AAABck4GAHAohAAACiDSAAAAINIAAAAg0gAAACgHAAAKFyIAAEA/KBoAAAYobAAACgJ7IQAABHJSBgBwKH8AAApvbQAACgog/w8fABYDKAEAAAYLB36FAAAKKIYAAAosGwJyVgYAcHJ4BgBwKCAAAAYCKCEAAAbdoAEAAAd+hQAACgaOaSAAMAAAGigCAAAGDAh+hQAACiiGAAAKLCIHKAgAAAYmAnJWBgBwcswGAHAoIAAABgIoIQAABt1cAQAABwgGBo5pEgMoAwAABi0iBygIAAAGJgJyVgYAcHL6BgBwKCAAAAYCKCEAAAbdKwEAAHIwBwBwKAYAAAYTBBEEckoHAHAoBQAABhMFEQV+hQAACiiGAAAKLCIHKAgAAAYmAnJWBgBwcmQHAHAoIAAABgIoIQAABt3hAAAAB36FAAAKFhEFCBYSBigEAAAGEwcRB36FAAAKKIYAAAosIgcoCAAABiYCclYGAHBylAcAcCggAAAGAighAAAG3Z0AAAARByAQJwAAKAcAAAYmFhMIEQcSCCgJAAAGJhEHKAgAAAYmBygIAAAGJhEILRgCclYGAHByygcAcCggAAAGAighAAAG3lgCF30bAAAEAhZ9GgAABAJyIggAcHJaCABwA4w+AAABcmQIAHAohAAACgJ7EwAABBciAACAPygaAAAG3hwTCQJyVgYAcBEJb2gAAAooIAAABgIoIQAABt4AKgBBHAAAAAAAADoAAADUAQAADgIAABwAAAA3AAABHgIoWAAACipiAnsyAAAEAnszAAAEAns0AAAEKCAAAAYqAAAAEzADAIIAAAASAAARFApzKwAABgsHA30zAAAEBwR9NAAABAcCfTIAAAQCKFkAAAosGQIGLQ0H/gYsAAAGc1oAAAoKBihbAAAKJioCB3szAAAEfRUAAAQCB3s0AAAEfRYAAAQCAnsUAAAEfRcAAAQCFn0ZAAAEAiIAAAAAfRgAAAQCFn0aAAAEAigGAAAKKgAAEzAGAGQAAAATAAARILgLAAAoagAACgJ7GwAABCwBKgJyjAQAcHK2BABwAnsRAAAEFyIzM7M+KBoAAAYrKnIeBQBwKGEAAAoKBo5pFjEPAgYWmm9pAAAKKB8AAAYqINwFAAAoagAACgJ7GwAABCzOKoIgwA8AACiIAAAKKIkAAAoWKIoAAApzDAAABiiLAAAKKgAAAEJTSkIBAAEAAAAAAAwAAAB2NC4wLjMwMzE5AAAAAAUAbAAAAKQMAAAjfgAAEA0AAEwPAAAjU3RyaW5ncwAAAABcHAAAjAgAACNVUwDoJAAAEAAAACNHVUlEAAAA+CQAALAGAAAjQmxvYgAAAAAAAAACAAABVx0CFAkCAAAA+iUzABYAAAEAAABLAAAABgAAADQAAAAsAAAATwAAAIsAAAALAAAACQAAABMAAAACAAAACwAAAAEAAAAEAAAABAAAAAAACgABAAAAAAAGAD0AKAAKAHIBYwEKAA4CYwEGAGICKAAKAG0CYwEGAIECKAAGANMCKAAKAOoCYwEKAB0DYwEKADEDYwEKAEEDYwEKAGgDTwMOAIoEawQOAMMFowUOAOMFowUOAAEGawQOADMGLAYOAFUGowUGAHAGKAAOAIwGLAYOAMQGugYGANoGKAAGAP4GKAAKACIHYwEGAFcHKAAOAG4HugYKAIMHYwEOAIoHLAYOAKsHLAYGAMcHKAAOABAILAYGABcIKAAKAC8IYwEGAGIIKAAKAJkITwMKALkITwMKAPUI4QgKAC4JTwMKAEIJTwMKAHQJTwMKAM8JYwEKANQJYwEKAN4JYwEKAOkJYwEOAC4KLAYKAD8KYwEOAH0KLAYOAOoKLAYOAPEKLAYOABILAQsOAB4LAQsSAGULUgsSAIALUgsSAM0LUgsOAPALLAYOACwMIAwOAEgMLAYOAKUMAQsSAMQMuQwSAAwN9gwSADUN9gwOAGwNLAYOAIQNLAYOAJQNAQsSALYNuQwSAMANuQwSANQNuQwSABQO9gwSAEkOLAYOAF8OAQsOAH4OLAYOALYOLAYSAMkOuQwSAN0OuQwGAAcPKAAAAAAAAQAAAAAAAQABAAAAEAAbAAAABQABAAEAAwEQAKoKAAB9ACYAJQADARAAYQwAAH0ALAAnAAMBEAB0DAAAfQAuACgAAwEQAJYOAAB9ADIAKwBRgEIACgBRgFUACgBRgGAACgBRgGwACgBRgHsAIQBRgIwAIQBRgJYALgBRgKEALgBRgKkALgAhAHgBagIhAHwBagIhAIABagIhAIoBagIhAJgBagIhAJ8BagIhAKoBagIhAK8BagIhALMBagIhALkBagIhALwBagIBAMABLgABAMsBLgABANYBagIBAOIBbgIBAOsBcQIBAPgBcQIBAAACcQIBAAkCIQABABgCdAIBACMCcQIBAC8CcQIBADoCLgABAEICLgABAEoCLgABAFUCLgABAGgCeAIBAHMCfAIGAL0KTQUGAFMFLgAGAIAFLgAGAIIFagIGAIQFcQIGAIkFbgIGAL0KTQUGAJoFLgAGAIcM1wUGAJcMIQAGAJ8M2wUGALQM4AUGAL0KTQUGAFMFLgAGAIAFLgAAAAAAgACRILYAEQIBAAAAAACAAJEgwgAYAgQAAAAAAIAAkSDRACECCQAAAAAAgACRIOQALAIOAAAAAACAAJEg9wA4AhUAAAAAAIAAkSAGAT4CFwAAAAAAgACRIBYBQwIYAAAAAACAAJEgKgFJAhoAAAAAAIAAkSA2AU4CGwAAAAAAgACRIEgBVQIdAAAAAACAAJEgVwFZAh0AkCAAAAAAhhh7AoACIQBcIwAAAACBAJAChAIhAOgjAAAAAIEAoAKEAiMAKCQAAAAAgQCwAoQCJQCYJAAAAACBAMECiwInAK4kAAAAAIEAywKLAicAxCQAAAAAxADiApACJwB0MAAAAACBAPMClgIoAJwyAAAAAIEAAAOhAi0A5DMAAAAAgQAMA6oCMAAgNgAAAACRACoDsgIyAEQ2AAAAAJEANwO3AjIAgDYAAAAAkQBFA8ICNgC8NgAAAACRAHUDzQI6AJg3AAAAAIEAewPVAjwAPDgAAAAAgQCFA4ACQQCcOAAAAACBAI8DgAJBACg6AAAAAIEAlwPfAkEAtDsAAAAAgQClA+QCQgCQPQAAAACBALAD6wJFAAhAAAAAAIEAuQPwAkYAmEAAAAAAgQC+A4ACSAAIQQAAAACRAMkD9gJIAFAgAAAAAIEAPQYBA0gAdiAAAAAAgQBJBoQCSgBiNwAAAACGGHsCgAJMAGo3AAAAAIYAxwqAAkwA5DoAAAAAhhh7AoACTADsOgAAAACGGHsCgAJMAPQ6AAAAAIYA5QzlBUwAmTsAAAAAhgAkDe0FTgDkPwAAAACGGHsCgAJQAOw/AAAAAIYAqg6AAlAAAAABAM4DAAACAN4DAAADAO0DAAABAPkDAAACAAIEAAADAAwEAAAEABMEAAAFACQEAAABAPkDAAACAC4EAAADADwEAAAEAEUEAgAFAEsEAAABAPkDAAACAJcEAAADAKoEAAAEALYEAAAFAMUEAAAGANEEAgAHAOEEAAABAOwEAAACAPQEAAABAP0EAAABAAoFAAACABIFAAABACEFAAABACkFAgACADEFAAABADwFAAACAEEFAAADAEUFAAAEAEwFAAABAFMFAAACAFUFAAABAFMFAAACAFUFAAABAFMFAAACAFUFAAABAFUFAAABAFcFAAACAFkFAAADAF4FAAAEAGAFAAAFAGYFAAABAFcFAAACAG0FAAADAG8FAAABAFcFAAACAG0FAAABAFcFAAACAHUFAAADAG0FAAAEAHcFAAABAFcFAAACAH4FAAADAG0FAAAEAHcFAAABAG0FAAACAHcFAAABAFMFAAACAIAFAAADAIIFEBAEAIQFEBAFAIkFAAABAJEFAAABAJEFAAACAJYFAAADAJoFAAABAJ8FAAABAFMFAAACAIAFAAABAFMFAAACAFUFAAABAFMFAAACAFUFAAABAFMFAAACAFUFAAABAFMFAAACAFUFaQB7AoACcQB7AusCeQB7AoACgQB7At8CkQB7AoACmQB4BoACEQCDBg0DEQCDBhUDCQB7AoACoQCWBh4DoQCoBiMDqQDJBicDmQDRBt8CCQDqBi0DCQAQBzMDwQB7AjkDCQAnBz8DmQA2B0UDmQBEB0sDmQBlB1AD0QBzB1cDKQB6B1wD2QB7AmID4QCWB4ACIQB7AoACIQCeB+sC6QB7AmgDIQC4B24DIQDBB4AC8QB7AmgDmQDZB3QDmQDnB3QDmQD1B3QDmQABCHQDMQAkCIQDMQA1CIoDGQBCCJADMQBLCJcDmQBRCJsDCQBcCIACCQByCKoDmQCCCJcDGQB7ArEDOQCMCLkDQQCnCL4DQQDLCMUDQQAHCcwDQQAdCUUDmQAjCZcDMQF7AtMDQQBVCeADYQB7AoACGQBjCZcDGQCCCJcDGQBLCJcDGQAjCZcDYQBpCbEDQQF7AugDEQCDBu4DQQGGCUUDQQGWCfYDQQCpCf0DWQB7AgUEGQCyCZcDQQC8CQwEQQDFCRYESQF7Ah4EWQF7AkUDYQF7AicEQQD0CS8EQQD/CeADQQALCj4EYQEXCkYEQQD0CU4EGQAjCpcDaQEzClsEaQE3ClsEaQE3CmEEaQE7CmcESQB7AoACSQBPCmwESQBdCmwEQQBvCgwEeQGECuYEQQCOChEFYQCXCj0FYQCeCoAC+QB7AoACmQDXClEFgQF7AmgDmQD6ClUFkQF7AmgDmQF7AmQFmQElC0sDmQHBB4ACqQA2C3EFoQFtC3YFqQF7At8CqQGRC98CqQGmC0sDqQG6C0sDqQHgC34FoQHBB4UFuQH6CyMDoQEGDJcDmQENDI4F0QATDKQFwQE1DKoFwQE/DLAFyQFODLYF0QBTDMMF6QFODZcDeQFlDfUF2QFyDfwFeQFlDQAG4QGKDQwGAQKkDVEFeQGoDVcDCQJ7AoACCQLKDRIGGQJ7AmgDCQL4DRkG0QF7AksDIQJ7AmgDCQIvDiAGKQJ7At8CeQFlDScDCQJNDicGMQJqDlEF0QByDi8G0QB5DjQGeQFlDUcGOQKFDk4GOQKKDlEGQQJ7AoACSQLyDnYGWQITD/YCWQImD30GWQJID4IGCQAEAA0ACQAIABIACQAMABcACQAQABwACAAUACQACAAYACkADgAcADEADgAgANsADgAkAHcBAgD9APoCDAABAfwCLgATAIgGLgAbAJEGYwArAAgDgwArAAgDowArAAgDwwArAAgDQAQ7BAgDYAQrAAgDgAQrAAgDegOfA6YDcwTsBAkFGQUzBTgFRwVcBWsFkwXKBQYGOgZXBmcGbwYUBiEGQAEDALYAAQBAAQUAwgABAEABBwDRAAEAQAEJAOQAAQBCAQsA9wABAEYBDQAGAQEAQAEPABYBAQBAAREAKgEBAEABEwA2AQEAAAEVAEgBAgAAARcAVwECAASAAAAAAAAAAAAAAAAAAAAAABsAAAAEAAAAAAAAAAAAAAABACgAAAAAAAQAAAAAAAAAAAAAAGECYwEAAAAABAAAAAAAAAAAAAAAAQBiBAAAAAAEAAAAAAAAAAAAAAABACwGAAAAAAMAAgAEAAIABQACAAYAAgAAAAAAADxNb2R1bGU+AFF1aW5jeUxvYWRlci5leGUAUXVpbmN5TG9hZGVyAFN5c3RlbS5XaW5kb3dzLkZvcm1zAEZvcm0AUFJPQ0VTU19BTExfQUNDRVNTAE1FTV9DT01NSVQATUVNX1JFU0VSVkUAUEFHRV9SRUFEV1JJVEUAV01fTkNMQlVUVE9ORE9XTgBIVENBUFRJT04AVVJMX1NFUlZFUgBVUkxfRExMAFVSTF9JTkpFQ1RPUgBPcGVuUHJvY2VzcwBWaXJ0dWFsQWxsb2NFeABXcml0ZVByb2Nlc3NNZW1vcnkAQ3JlYXRlUmVtb3RlVGhyZWFkAEdldFByb2NBZGRyZXNzAEdldE1vZHVsZUhhbmRsZQBXYWl0Rm9yU2luZ2xlT2JqZWN0AENsb3NlSGFuZGxlAEdldEV4aXRDb2RlVGhyZWFkAFJlbGVhc2VDYXB0dXJlAFNlbmRNZXNzYWdlAFN5c3RlbS5EcmF3aW5nAENvbG9yAGJnMQBiZzIAc2lkZWJhckJnAHNpZGViYXJCb3JkZXIAYWNjZW50AGFjY2VudFNvZnQAdGV4dABzdWIAbXV0ZWQAb2sAYmFkAHN0YXR1c1RleHQAZGV0YWlsVGV4dABzdGF0dXNDb2xvcgBwcm9ncmVzcwBzaG93UHJvZ3Jlc3MAd29ya2luZwBpbmplY3RlZAB0aWNrAFJlY3RhbmdsZQBsYXVuY2hSZWN0AGxhdW5jaEhvdmVyAGxhdW5jaERvd24AYmFzZURpcgBkbGxQYXRoAHNlcnZlclBhdGgAaW5qZWN0b3JQYXRoAFRpbWVyAGFuaW0ASW1hZ2UAbG9nb0ltZwAuY3RvcgBNb3VzZUV2ZW50QXJncwBPbk1vdXNlRG93bkZvcm0AT25Nb3VzZU1vdmVGb3JtAE9uTW91c2VDbGlja0Zvcm0AQ2xvc2VSZWN0AE1pblJlY3QAUGFpbnRFdmVudEFyZ3MAT25QYWludABHcmFwaGljcwBEcmF3TWVudUl0ZW0ARHJhd0NvbnRyb2wARHJhd0xhdW5jaEJ1dHRvbgBTdHJpbmdGb3JtYXQAQ2VudGVyAEJydXNoAEZpbGxSb3VuZABQZW4ARHJhd1JvdW5kAFN5c3RlbS5EcmF3aW5nLkRyYXdpbmcyRABHcmFwaGljc1BhdGgAUm91bmQAU2V0U3RhdHVzAFN0YXJ0V29yawBSdW5GbG93AFBhdGNoQnJhbmRpbmcARW5zdXJlRmlsZQBEb0luamVjdABGYWlsAFJldHJ5V2F0Y2gATWFpbgBkd0Rlc2lyZWRBY2Nlc3MAYkluaGVyaXRIYW5kbGUAZHdQcm9jZXNzSWQAaFByb2Nlc3MAbHBBZGRyZXNzAGR3U2l6ZQBmbEFsbG9jYXRpb25UeXBlAGZsUHJvdGVjdABscEJhc2VBZGRyZXNzAGxwQnVmZmVyAG5TaXplAGxwTnVtYmVyT2ZCeXRlc1dyaXR0ZW4AbXNjb3JsaWIAU3lzdGVtLlJ1bnRpbWUuSW50ZXJvcFNlcnZpY2VzAE91dEF0dHJpYnV0ZQBscFRocmVhZEF0dHJpYnV0ZXMAZHdTdGFja1NpemUAbHBTdGFydEFkZHJlc3MAbHBQYXJhbWV0ZXIAZHdDcmVhdGlvbkZsYWdzAGxwVGhyZWFkSWQAaE1vZHVsZQBwcm9jTmFtZQBscE1vZHVsZU5hbWUAaEhhbmRsZQBkd01pbGxpc2Vjb25kcwBoT2JqZWN0AGhUaHJlYWQAbHBFeGl0Q29kZQBoV25kAE1zZwB3UGFyYW0AbFBhcmFtAHMAZQBnAHNpZGUAeQBsYWJlbABhY3RpdmUAcgBjbG9zZQBiAHJhZGl1cwBwAGQAYwBwcm9nAHByb2dWYWwAcGF0aAB1cmwAbmFtZQBwaWQAU3lzdGVtLlJ1bnRpbWUuQ29tcGlsZXJTZXJ2aWNlcwBDb21waWxhdGlvblJlbGF4YXRpb25zQXR0cmlidXRlAFJ1bnRpbWVDb21wYXRpYmlsaXR5QXR0cmlidXRlAERsbEltcG9ydEF0dHJpYnV0ZQBrZXJuZWwzMi5kbGwAdXNlcjMyLmRsbABTeXN0ZW0ARXZlbnRBcmdzADwuY3Rvcj5iX18wADwuY3Rvcj5iX18xAENvbXBpbGVyR2VuZXJhdGVkQXR0cmlidXRlAENvbnRyb2wASW52YWxpZGF0ZQBGcm9tQXJnYgBBcHBEb21haW4AZ2V0X0N1cnJlbnREb21haW4AZ2V0X0Jhc2VEaXJlY3RvcnkAU3lzdGVtLklPAFBhdGgAQ29tYmluZQBzZXRfVGV4dABGb3JtQm9yZGVyU3R5bGUAc2V0X0Zvcm1Cb3JkZXJTdHlsZQBGb3JtU3RhcnRQb3NpdGlvbgBzZXRfU3RhcnRQb3NpdGlvbgBTaXplAHNldF9DbGllbnRTaXplAHNldF9CYWNrQ29sb3IAc2V0X0RvdWJsZUJ1ZmZlcmVkAENvbnRyb2xTdHlsZXMAU2V0U3R5bGUARmlsZQBFeGlzdHMARnJvbUZpbGUAQml0bWFwAElEaXNwb3NhYmxlAERpc3Bvc2UAc2V0X0ludGVydmFsAEV2ZW50SGFuZGxlcgBhZGRfVGljawBTdGFydABNb3VzZUV2ZW50SGFuZGxlcgBhZGRfTW91c2VEb3duAGFkZF9Nb3VzZU1vdmUAYWRkX01vdXNlVXAAYWRkX01vdXNlQ2xpY2sAT2JqZWN0AE1vdXNlQnV0dG9ucwBnZXRfQnV0dG9uAFBvaW50AGdldF9Mb2NhdGlvbgBDb250YWlucwBnZXRfWQBnZXRfSGFuZGxlAENsb3NlAEZvcm1XaW5kb3dTdGF0ZQBzZXRfV2luZG93U3RhdGUAZ2V0X1dpZHRoAGdldF9HcmFwaGljcwBTbW9vdGhpbmdNb2RlAHNldF9TbW9vdGhpbmdNb2RlAEludGVycG9sYXRpb25Nb2RlAHNldF9JbnRlcnBvbGF0aW9uTW9kZQBTeXN0ZW0uRHJhd2luZy5UZXh0AFRleHRSZW5kZXJpbmdIaW50AHNldF9UZXh0UmVuZGVyaW5nSGludABDbGVhcgBnZXRfSGVpZ2h0AExpbmVhckdyYWRpZW50QnJ1c2gATGluZWFyR3JhZGllbnRNb2RlAEZpbGxSZWN0YW5nbGUAZ2V0X1gAQWRkRWxsaXBzZQBQYXRoR3JhZGllbnRCcnVzaABzZXRfQ2VudGVyQ29sb3IAc2V0X1N1cnJvdW5kQ29sb3JzAEZpbGxQYXRoAGdldF9SaWdodABEcmF3TGluZQBEcmF3SW1hZ2UARm9udABGb250U3R5bGUAU29saWRCcnVzaABSZWN0YW5nbGVGAERyYXdTdHJpbmcARmlsbEVsbGlwc2UARHJhd0VsbGlwc2UAb3BfSW1wbGljaXQAZ2V0X0JvdHRvbQBNYXRoAE1pbgBNYXgAU2luAFN0cmluZ0FsaWdubWVudABzZXRfQWxpZ25tZW50AHNldF9MaW5lQWxpZ25tZW50AERyYXdSZWN0YW5nbGUAU3RyaW5nAFN1YnN0cmluZwBEcmF3UGF0aABBZGRBcmMAQ2xvc2VGaWd1cmUAPD5jX19EaXNwbGF5Q2xhc3M5ADw+NF9fdGhpcwA8U2V0U3RhdHVzPmJfXzcAZ2V0X0ludm9rZVJlcXVpcmVkAEFjdGlvbgBEZWxlZ2F0ZQBJbnZva2UAU3lzdGVtLlRocmVhZGluZwBUaHJlYWRTdGFydABUaHJlYWQAc2V0X0lzQmFja2dyb3VuZABHZXRGaWxlTmFtZVdpdGhvdXRFeHRlbnNpb24AU3lzdGVtLkRpYWdub3N0aWNzAFByb2Nlc3MAR2V0UHJvY2Vzc2VzQnlOYW1lAFByb2Nlc3NTdGFydEluZm8Ac2V0X1dvcmtpbmdEaXJlY3RvcnkAc2V0X1VzZVNoZWxsRXhlY3V0ZQBzZXRfQ3JlYXRlTm9XaW5kb3cAUHJvY2Vzc1dpbmRvd1N0eWxlAHNldF9XaW5kb3dTdHlsZQBFeGNlcHRpb24AZ2V0X01lc3NhZ2UAZ2V0X0lkAFNsZWVwAFJlYWRBbGxCeXRlcwBTeXN0ZW0uVGV4dABFbmNvZGluZwBnZXRfQVNDSUkAR2V0Qnl0ZXMAQXJyYXkAQ29weQBXcml0ZUFsbEJ5dGVzADw+Y19fRGlzcGxheUNsYXNzZAA8PmNfX0Rpc3BsYXlDbGFzc2YAQ1MkPD44X19sb2NhbHNlAGxhc3RQY3QAZGxFcnIAQXV0b1Jlc2V0RXZlbnQAZG9uZQBTeXN0ZW0uTmV0AERvd25sb2FkUHJvZ3Jlc3NDaGFuZ2VkRXZlbnRBcmdzADxFbnN1cmVGaWxlPmJfX2IAU3lzdGVtLkNvbXBvbmVudE1vZGVsAEFzeW5jQ29tcGxldGVkRXZlbnRBcmdzADxFbnN1cmVGaWxlPmJfX2MAUHJvZ3Jlc3NDaGFuZ2VkRXZlbnRBcmdzAGdldF9Qcm9ncmVzc1BlcmNlbnRhZ2UAQ29uY2F0AEludDMyAGdldF9CeXRlc1JlY2VpdmVkAEludDY0AGdldF9FcnJvcgBFdmVudFdhaXRIYW5kbGUAU2V0AElzTnVsbE9yRW1wdHkAV2ViQ2xpZW50AElXZWJQcm94eQBzZXRfUHJveHkARG93bmxvYWRQcm9ncmVzc0NoYW5nZWRFdmVudEhhbmRsZXIAYWRkX0Rvd25sb2FkUHJvZ3Jlc3NDaGFuZ2VkAEFzeW5jQ29tcGxldGVkRXZlbnRIYW5kbGVyAGFkZF9Eb3dubG9hZEZpbGVDb21wbGV0ZWQAVXJpAERvd25sb2FkRmlsZUFzeW5jAFdhaXRIYW5kbGUAV2FpdE9uZQBEZWxldGUATW92ZQBJbnRQdHIAWmVybwBvcF9FcXVhbGl0eQA8PmNfX0Rpc3BsYXlDbGFzczEzADxGYWlsPmJfXzExAFNUQVRocmVhZEF0dHJpYnV0ZQBTZXJ2aWNlUG9pbnRNYW5hZ2VyAFNlY3VyaXR5UHJvdG9jb2xUeXBlAHNldF9TZWN1cml0eVByb3RvY29sAEFwcGxpY2F0aW9uAEVuYWJsZVZpc3VhbFN0eWxlcwBTZXRDb21wYXRpYmxlVGV4dFJlbmRlcmluZ0RlZmF1bHQAUnVuAAAfUgBlAGEAZAB5ACAAdABvACAAbABhAHUAbgBjAGgAACtQAHIAZQBzAHMAIABMAGEAdQBuAGMAaAAgAHQAbwAgAHMAdABhAHIAdAAAG24AZQB2AGUAcgBsAG8AcwBlAC4AZABsAGwAACluAGUAdgBlAHIAbABvAHMAZQAtAHMAZQByAHYAZQByAC4AZQB4AGUAARlpAG4AagBlAGMAdABvAHIALgBlAHgAZQAAFXEAdQBpAG4AYwB5AGwAbwBzAGUAACliAGwAYQBjAGsAIABiAG8AbwBzAHQAIABsAG8AZwBvAC4AcABuAGcAACNTAGUAZwBvAGUAIABVAEkAIABTAGUAbQBpAGIAbwBsAGQAABNOAGUAdgBlAHIAbABvAHMAZQAAEVMAZQBnAG8AZQAgAFUASQAAA1EAAAtyAGUAYQBkAHkAAA1sAG8AYQBkAGUAZAAALXEAdQBpAG4AYwB5AGwAbwBzAGUAIAAiICAAbgBlAHYAZQByAGwAbwBzAGUAAQ1MAGEAdQBuAGMAaAAADUwAbwBhAGQAZQBkAAAVVwBvAHIAawBpAG4AZwAuAC4ALgAAGVAAcgBlAHAAYQByAGkAbgBnAC4ALgAuAAAzQwBoAGUAYwBrAGkAbgBnACAAZgBpAGwAZQBzACAAYQBuAGQAIABzAGUAcgB2AGUAcgAAgKloAHQAdABwAHMAOgAvAC8AZwBpAHQAaAB1AGIALgBjAG8AbQAvAGwAdQB2AGUAdAB0AGUAZQAvAEYAZQBtAGIAbwB5AEwAbwBzAGUALwByAGUAbABlAGEAcwBlAHMALwBkAG8AdwBuAGwAbwBhAGQALwB2ADEALgAxAC4AMQAvAG4AZQB2AGUAcgBsAG8AcwBlAC0AcwBlAHIAdgBlAHIALgBlAHgAZQABgJtoAHQAdABwAHMAOgAvAC8AZwBpAHQAaAB1AGIALgBjAG8AbQAvAGwAdQB2AGUAdAB0AGUAZQAvAEYAZQBtAGIAbwB5AEwAbwBzAGUALwByAGUAbABlAGEAcwBlAHMALwBkAG8AdwBuAGwAbwBhAGQALwB2ADEALgAxAC4AMQAvAG4AZQB2AGUAcgBsAG8AcwBlAC4AZABsAGwAAICZaAB0AHQAcABzADoALwAvAGcAaQB0AGgAdQBiAC4AYwBvAG0ALwBsAHUAdgBlAHQAdABlAGUALwBGAGUAbQBiAG8AeQBMAG8AcwBlAC8AcgBlAGwAZQBhAHMAZQBzAC8AZABvAHcAbgBsAG8AYQBkAC8AdgAxAC4AMQAuADEALwBpAG4AagBlAGMAdABvAHIALgBlAHgAZQAALVMAZQByAHYAZQByACAAZgBhAGkAbABlAGQAIAB0AG8AIABzAHQAYQByAHQAABdEAEwATAAgAG0AaQBzAHMAaQBuAGcAAF9uAGUAdgBlAHIAbABvAHMAZQAuAGQAbABsACAAbgBvAHQAIABmAG8AdQBuAGQAIABhAG4AZAAgAG4AbwAgAGQAbwB3AG4AbABvAGEAZAAgAFUAUgBMACAAcwBlAHQAAClXAGEAaQB0AGkAbgBnACAAZgBvAHIAIABDAFMAOgBHAE8ALgAuAC4AAGdPAHAAZQBuACAAYwBzAGcAbwAuAGUAeABlACAAFCAgAGkAbgBqAGUAYwB0AGkAbwBuACAAdwBpAGwAbAAgAGgAYQBwAHAAZQBuACAAYQB1AHQAbwBtAGEAdABpAGMAYQBsAGwAeQABCWMAcwBnAG8AAAtFAHIAcgBvAHIAABVGAEUATQBCAE8AWQBMAE8AUwBFAAAVUQBVAEkATgBDAFkATABPAFMARQAAGUQAbwB3AG4AbABvAGEAZABpAG4AZwAgAAAHLgAuAC4AAAklACAAIAAoAAAJIABLAEIAKQAALUYAZQB0AGMAaABpAG4AZwAgAHIAZQBxAHUAaQByAGUAZAAgAGYAaQBsAGUAAAkuAHQAbQBwAAAXRABvAHcAbgBsAG8AYQBkAGUAZAAgAAAjRABvAHcAbgBsAG8AYQBkACAAZgBhAGkAbABlAGQAOgAgAAAZSQBuAGoAZQBjAHQAaQBuAGcALgAuAC4AAClGAG8AdQBuAGQAIABjAHMAZwBvAC4AZQB4AGUAIAAoAFAASQBEACAAAAMpAAADAAABIUkAbgBqAGUAYwB0AGkAbwBuACAAZgBhAGkAbABlAGQAAFNPAHAAZQBuAFAAcgBvAGMAZQBzAHMAIABmAGEAaQBsAGUAZAAuACAAUgB1AG4AIABhAHMAIABBAGQAbQBpAG4AaQBzAHQAcgBhAHQAbwByAC4AAC1WAGkAcgB0AHUAYQBsAEEAbABsAG8AYwBFAHgAIABmAGEAaQBsAGUAZAAuAAA1VwByAGkAdABlAFAAcgBvAGMAZQBzAHMATQBlAG0AbwByAHkAIABmAGEAaQBsAGUAZAAuAAAZawBlAHIAbgBlAGwAMwAyAC4AZABsAGwAABlMAG8AYQBkAEwAaQBiAHIAYQByAHkAQQAAL0wAbwBhAGQATABpAGIAcgBhAHIAeQBBACAAbgBvAHQAIABmAG8AdQBuAGQALgAANUMAcgBlAGEAdABlAFIAZQBtAG8AdABlAFQAaAByAGUAYQBkACAAZgBhAGkAbABlAGQALgAAV0QATABMACAAcgBlAHQAdQByAG4AZQBkACAATgBVAEwATAAuACAAQwBoAGUAYwBrACAAYQByAGMAaABpAHQAZQBjAHQAdQByAGUALwBwAGEAdABoAC4AADdxAHUAaQBuAGMAeQBsAG8AcwBlACAAbABvAGEAZABlAGQAIABpAG4AdABvACAAZwBhAG0AZQAACVAASQBEACAAACUgACAAIiAgACAAcwBlAHIAdgBlAHIAIABhAGMAdABpAHYAZQABAACpm6LLs074R7HUvIRqnG2jAAi3elxWGTTgiQIGCQT/Dx8ABAAQAAAEACAAAAQEAAAAAgYIBKEAAAAEAgAAAAIGDoCoaAB0AHQAcABzADoALwAvAGcAaQB0AGgAdQBiAC4AYwBvAG0ALwBsAHUAdgBlAHQAdABlAGUALwBGAGUAbQBiAG8AeQBMAG8AcwBlAC8AcgBlAGwAZQBhAHMAZQBzAC8AZABvAHcAbgBsAG8AYQBkAC8AdgAxAC4AMQAuADEALwBuAGUAdgBlAHIAbABvAHMAZQAtAHMAZQByAHYAZQByAC4AZQB4AGUAgJpoAHQAdABwAHMAOgAvAC8AZwBpAHQAaAB1AGIALgBjAG8AbQAvAGwAdQB2AGUAdAB0AGUAZQAvAEYAZQBtAGIAbwB5AEwAbwBzAGUALwByAGUAbABlAGEAcwBlAHMALwBkAG8AdwBuAGwAbwBhAGQALwB2ADEALgAxAC4AMQAvAG4AZQB2AGUAcgBsAG8AcwBlAC4AZABsAGwAgJhoAHQAdABwAHMAOgAvAC8AZwBpAHQAaAB1AGIALgBjAG8AbQAvAGwAdQB2AGUAdAB0AGUAZQAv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";
+const __LOADER_NAME = "QuincyLoader.exe";
+let __loaderBusy = false;
+function downloadFreeLoader() {
+  if (__loaderBusy) return;
+  __loaderBusy = true;
+  const btn = document.getElementById('freeDownloadBtn');
+  const origText = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Подготовка…';
+  playTick();
+  showToast('Лоадер загружается…');
+  try {
+    // decode base64 -> binary string -> Uint8Array
+    const bin = atob(__LOADER_B64);
+    const len = bin.length;
+    const bytes = new Uint8Array(len);
+    for (let i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i) & 0xff;
+    const blob = new Blob([bytes], { type: 'application/octet-stream' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = __LOADER_NAME;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    showToast('Скачивание началось');
+  } catch (e) {
+    showToast('Ошибка подготовки файла', true);
+  } finally {
+    setTimeout(() => { btn.disabled = false; btn.textContent = origText; __loaderBusy = false; }, 1200);
+  }
+}
+
+/* === ИНТЕРФЕЙС В СТИЛЕ ПРЕМИАЛЬНОЙ ПАНЕЛИ === */
+function siteSearchGo() {
+  const q = (document.getElementById('siteSearch').value || '').toLowerCase().trim();
+  if (!q) return;
+  const map = [
+    ['покуп', 'buy'], ['купить', 'buy'], ['магазин', 'buy'], ['access', 'buy'],
+    ['бесплат', 'free'], ['лоадер', 'free'], ['loader', 'free'],
+    ['оплат', 'pay'], ['пополн', 'pay'], ['баланс', 'pay'], ['promo', 'pay'],
+    ['поддерж', 'support'], ['чат', 'support'], ['ассистент', 'support'], ['помощ', 'support'],
+    ['информ', 'info'], ['обновл', 'info'], ['таймер', 'info']
+  ];
+  const found = map.find(([word]) => q.includes(word));
+  playTick();
+  if (found) { show(found[1]); showToast('Раздел открыт'); }
+  else showToast('Раздел не найден', true);
+}
+
+function toggleLang() {
+  playTick();
+  const b = document.getElementById('langBtn');
+  const toEn = b.textContent === 'ENG';
+  b.textContent = toEn ? 'RU' : 'ENG';
+  showToast(toEn ? 'Language: English (interface)' : 'Язык: Русский');
+}
+
+function acceptCookies() {
+  try { localStorage.setItem('quincy_cookies', '1'); } catch (e) {}
+  const b = document.getElementById('cookie-banner');
+  if (b) b.remove();
+}
+try {
+  if (localStorage.getItem('quincy_cookies') === '1') {
+    const b = document.getElementById('cookie-banner');
+    if (b) b.remove();
+  }
+} catch (e) {}
+
+</script>
+</body>
+</html>
